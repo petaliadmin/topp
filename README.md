@@ -7,6 +7,7 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 ## Ce qui marche
 
 - Suivi de ce téléphone, écran éteint compris, avec notification visible.
+- Fiabilité : Topp demande l'accord pour notifier (Android 13 et plus), guide le réglage de l'économie de batterie selon la marque, et reprend le suivi après un redémarrage ou un arrêt imprévu (voir plus bas).
 - Positions gardées hors ligne (SQLite), puis envoyées sans perte ni doublon.
 - Carte OpenStreetMap, trajet des dernières 24 h, zone où l'objet peut être quand le signal date.
 - Position dite par repère : « à 4 km au nord de Tivaouane » (144 lieux).
@@ -14,7 +15,7 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 - SMS de configuration prêts à envoyer au boîtier.
 - Alerte vocale à la sortie d'une zone, partage WhatsApp, SOS par SMS, calcul de tontine.
 
-> Première version : compilée et testée automatiquement, pas encore essayée sur un vrai téléphone. Captures des écrans : branche `captures`.
+> Testé automatiquement et sur l'émulateur Android 16. Pas encore essayé sur un vrai téléphone : suivre [docs/tests-manuels.md](docs/tests-manuels.md). Captures des écrans : branche `captures`.
 
 ## Démarrer
 
@@ -53,11 +54,24 @@ L'état tient dans un seul `ChangeNotifier`. C'est suffisant à cette taille et 
 - **HTTPS obligatoire**, jeton du serveur chiffré par Android, sauvegarde cloud désactivée.
 - **Durée de conservation** des trajets : 30 jours par défaut.
 
+## Fiabilité du suivi
+
+| Situation | Ce que fait Topp |
+|---|---|
+| Notifications refusées | Le suivi marche, mais son avis n'est visible que dans le gestionnaire de tâches. **Réglages › Fiabilité du suivi** le signale et ouvre les réglages. |
+| Économie de batterie | Bouton vers la page Android, conseil propre à la marque et lien vers [dontkillmyapp.com](https://dontkillmyapp.com). |
+| Redémarrage ou mise à jour | Android interdit de relancer le GPS sans ouvrir l'application. Topp affiche « Topp ne suit plus ce téléphone » ; la toucher ouvre Topp, qui reprend le suivi. |
+| Arrêt imprévu du GPS | Même notification, et bandeau **Reprendre** dans l'application. |
+| Ouverture de Topp | Reprend le suivi s'il avait été démarré et pas arrêté par la personne. |
+
+Le code Android est dans `android/app/src/main/kotlin/sn/topp/app` (API d'Android seulement) ; le pont Dart dans `lib/data/phone_system.dart`.
+
 ## À faire avant une mise en service
 
 - [ ] Faire relire et enregistrer les phrases wolof par un locuteur natif.
 - [ ] Vérifier les SMS de configuration avec la notice de chaque boîtier.
 - [ ] Remplacer le serveur de tuiles public d'OpenStreetMap, réservé à un usage léger.
+- [ ] Faire les [tests à la main](docs/tests-manuels.md) sur au moins un Tecno ou Itel et un Samsung.
 - [ ] Créer une vraie clé de signature.
 - [ ] Déclarer le traitement à la CDP si des employés sont suivis.
 - [ ] Alertes calculées côté serveur : aujourd'hui, l'application doit être ouverte ou en cours de suivi.

@@ -7,9 +7,23 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:topp/app.dart';
 import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
+import 'package:topp/data/phone_system.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
+
+/// Téléphone d'entrée de gamme typique : économie de batterie active.
+class _TecnoPhone extends PhoneSystem {
+  const _TecnoPhone();
+
+  @override
+  Future<PhoneStatus?> status() async => const PhoneStatus(
+    sdk: 34,
+    manufacturer: 'TECNO',
+    notificationsAllowed: true,
+    batteryOptimized: true,
+  );
+}
 
 /// Parcourt chaque écran sur un petit Android (360 x 640) et échoue au moindre
 /// débordement. Avec `--update-goldens`, enregistre aussi les images.
@@ -42,6 +56,14 @@ void main() {
       places: PlaceIndex.fromJson(
         File('assets/places.json').readAsStringSync(),
       ),
+      system: const _TecnoPhone(),
+    );
+    await store.load();
+    await store.addTracker(
+      name: 'Mon téléphone',
+      type: TrackerType.person,
+      protocol: LinkProtocol.phone,
+      identifier: 'topp-capture',
     );
     final now = DateTime.now();
     final moto = await store.addTracker(
@@ -122,7 +144,9 @@ void main() {
       for (final (i, tab) in ['Alertes', 'Services', 'Réglages'].indexed) {
         await tester.tap(find.text(tab).last);
         await tester.pump();
-        await shot('${i + 4}_${tab == 'Réglages' ? 'reglages' : tab.toLowerCase()}');
+        await shot(
+          '${i + 4}_${tab == 'Réglages' ? 'reglages' : tab.toLowerCase()}',
+        );
       }
       await tester.tap(find.text('Ajouter'));
       await tester.pump();
