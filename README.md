@@ -34,6 +34,16 @@ Flutter 3.41.9 est la version utilisée par la CI. Chaque envoi sur `main` produ
 | `lib/data` | SQLite, GPS, client Traccar, synchronisation, état (`AppStore`) |
 | `lib/features` | Un dossier par écran |
 | `lib/core` | Thème, formats, composants partagés |
+| `branding` | Logo (SVG et PNG), icône 1024 px et icône Play Store 512 px |
+| `tool/brand` | Script qui dessine le logo, les icônes Android et les illustrations |
+
+Pour changer le logo ou une illustration, modifier `tool/brand/generate_brand.py` puis :
+
+```bash
+python tool/brand/generate_brand.py <flutter>/bin/cache/artifacts/material_fonts
+```
+
+Il faut Python et Pillow (`pip install pillow`). Le script réécrit les icônes de `android/app/src/main/res`, les images de `assets/images` et le dossier `branding`.
 
 L'état tient dans un seul `ChangeNotifier`. C'est suffisant à cette taille et cela évite une dépendance de plus.
 

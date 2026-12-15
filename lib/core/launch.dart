@@ -15,16 +15,29 @@ Future<void> openWhatsApp(BuildContext context, String message) => _open(
 );
 
 /// Ouvre l'application SMS avec le texte prêt. L'envoi reste à la personne.
-Future<void> openSms(BuildContext context, String phone, String message) =>
-    _open(
-      context,
-      // Uri.queryParameters coderait les espaces en « + », que les
-      // applications SMS affichent tels quels.
-      Uri.parse(
-        'sms:${Uri.encodeComponent(phone)}?body=${Uri.encodeComponent(message)}',
-      ),
-      'Aucune application SMS trouvée.',
-    );
+Future<void> openSms(
+  BuildContext context,
+  String phone,
+  String message,
+) => _open(
+  context,
+  // Uri.queryParameters coderait les espaces en « + », que les
+  // applications SMS affichent tels quels.
+  Uri.parse(
+    'sms:${Uri.encodeComponent(phone)}?body=${Uri.encodeComponent(message)}',
+  ),
+  'Aucune application SMS trouvée.',
+);
+
+/// Ouvre l'itinéraire jusqu'à [fix] dans Google Maps, ou dans le navigateur.
+Future<void> openDirections(BuildContext context, Fix fix) => _open(
+  context,
+  Uri.parse(
+    'https://www.google.com/maps/dir/?api=1'
+    '&destination=${fix.lat.toStringAsFixed(6)},${fix.lng.toStringAsFixed(6)}',
+  ),
+  'Aucune application de cartes trouvée.',
+);
 
 Future<void> openWeb(BuildContext context, String url) =>
     _open(context, Uri.parse(url), 'Impossible d’ouvrir $url');

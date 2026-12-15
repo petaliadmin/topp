@@ -65,9 +65,7 @@ enum LinkProtocol {
           'adminip123456 $host $port',
           'fix030s***n123456',
         ],
-        teltonika => [
-          '  setparam 2001:$apn;2004:$host;2005:$port;2006:0',
-        ],
+        teltonika => ['  setparam 2001:$apn;2004:$host;2005:$port;2006:0'],
         phone || jt808 || osmand => const [],
       };
 }
