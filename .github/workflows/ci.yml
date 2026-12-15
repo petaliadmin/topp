@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main, captures-ecrans]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # uniquement pour la branche « captures »
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -42,6 +41,14 @@ jobs:
           name: captures
           path: test/captures/*.png
           retention-days: 30
+      - name: Publier les captures sur leur branche
+        if: github.event_name == 'push'
+        run: |
+          cd test/captures
+          git init -q -b captures
+          git add .
+          git -c user.name=topp-ci -c user.email=ci@users.noreply.github.com commit -qm "Captures de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
       - name: Compiler l'APK
         run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4

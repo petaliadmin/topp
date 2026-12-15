@@ -17,6 +17,12 @@ void main() {
   sqfliteFfiInit();
 
   setUpAll(() async {
+    // Le cache des cartes demande un dossier à Android, absent des tests.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => Directory.systemTemp.createTempSync('topp').path,
+        );
     final onest = FontLoader('Onest');
     for (final w in ['400Regular', '500Medium', '600SemiBold', '700Bold']) {
       onest.addFont(rootBundle.load('assets/fonts/Onest_$w.ttf'));
@@ -121,6 +127,7 @@ void main() {
       await shot('8_appareil');
 
       await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(store.db.close);
     });
   }
 }
