@@ -121,3 +121,56 @@ String installationMessage({
   if (hasDevice) 'J’ai déjà le boîtier.' else 'Il me faut aussi le boîtier.',
   if (when.trim().isNotEmpty) 'Quand : ${when.trim()}',
 ].join('\n');
+
+/// Entretien et démarches, sur rendez-vous. Aucun prix affiché :
+/// le prestataire répond à la demande.
+enum CarService {
+  maintenance(
+    'Vidange et entretien',
+    'Vidange, filtres, freins, révision.',
+    'Kilométrage, ce qu’il faut faire',
+  ),
+  wash(
+    'Lavage',
+    'Lavage intérieur et extérieur, à domicile ou en station.',
+    'À domicile ? Quel jour ?',
+  ),
+  insurance(
+    'Assurance',
+    'Devis d’assurance ou renouvellement.',
+    'Date de fin de l’assurance actuelle',
+  ),
+  inspection(
+    'Visite technique',
+    'Préparer le véhicule et prendre rendez-vous.',
+    'Date limite de la visite',
+  ),
+  tires(
+    'Pneus neufs',
+    'Achat et montage de pneus.',
+    'Taille du pneu, inscrite sur le flanc',
+  ),
+  parts(
+    'Pièces détachées',
+    'Trouver une pièce pour votre véhicule.',
+    'Pièce, marque et modèle du véhicule',
+  );
+
+  const CarService(this.label, this.pitch, this.detailHint);
+
+  final String label;
+  final String pitch;
+  final String detailHint;
+}
+
+String carServiceMessage({
+  required CarService service,
+  required String vehicle,
+  required String city,
+  String details = '',
+}) => [
+  'Topp – demande : ${service.label}',
+  'Véhicule : $vehicle',
+  'Ville ou quartier : ${city.trim()}',
+  if (details.trim().isNotEmpty) 'Précisions : ${details.trim()}',
+].join('\n');

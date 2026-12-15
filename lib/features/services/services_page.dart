@@ -7,6 +7,7 @@ import '../../data/app_store.dart';
 import '../../domain/services.dart';
 import '../../domain/tracker.dart';
 import 'assistance_sheet.dart';
+import 'car_service_sheet.dart';
 import 'tontine_page.dart';
 
 /// Dépannage, vente et pose de traceurs, tontine.
@@ -36,6 +37,41 @@ class ServicesPage extends StatelessWidget {
             body: 'Un technicien vient poser et cacher le traceur.',
             action: 'Demander',
           ),
+        ),
+        const SectionTitle('Entretien et démarches'),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.45,
+          children: [
+            for (final service in CarService.values)
+              OutlinedCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => showCarServiceSheet(context, store, service),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(
+                      carServiceIcon(service),
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 28,
+                    ),
+                    Text(
+                      service.label,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         const SectionTitle('Épargne'),
         OutlinedCard(

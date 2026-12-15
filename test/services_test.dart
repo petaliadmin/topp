@@ -60,6 +60,19 @@ void main() {
       expect(install, isNot(contains('Quand')));
     });
 
+    test('entretien et démarches', () {
+      final text = carServiceMessage(
+        service: CarService.inspection,
+        vehicle: 'Clio d’Awa (Voiture)',
+        city: ' Rufisque ',
+        details: 'Avant le 30 janvier',
+      );
+      expect(text, contains('Visite technique'));
+      expect(text, contains('Ville ou quartier : Rufisque'));
+      expect(text, contains('Précisions : Avant le 30 janvier'));
+      expect(CarService.values.map((s) => s.label).toSet(), hasLength(6));
+    });
+
     test('on ne dépanne ni une personne, ni un troupeau, ni un colis', () {
       expect(canBeTowed(TrackerType.moto), isTrue);
       expect(canBeTowed(TrackerType.tractor), isTrue);

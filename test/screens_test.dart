@@ -150,6 +150,14 @@ void main() {
       }
       await tester.tap(find.text('Services').last);
       await tester.pump();
+      await tester.drag(find.text('Acheter un traceur'), const Offset(0, -900));
+      await tester.pump();
+      await shot('5a_services_bas');
+      await tester.drag(
+        find.text('Entretien et démarches'),
+        const Offset(0, 1600),
+      );
+      await tester.pump();
       await tester.tap(find.text('Crevaison'));
       await tester.pump();
       await shot('5b_depannage');

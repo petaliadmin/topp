@@ -14,7 +14,7 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 - Ajout d'un boîtier en collant un de ses messages : GT06, H02, Coban et OsmAnd sont décodés, Teltonika et JT/T 808 sont reconnus.
 - SMS de configuration prêts à envoyer au boîtier.
 - Alerte vocale à la sortie d'une zone, partage WhatsApp, SOS par SMS, calcul de tontine.
-- Onglet **Services** : SOS dépannage (remorquage, carburant, crevaison, batterie, mécanicien), demande de prix d'un traceur, demande d'installation, tontine GPS. Chaque demande part par WhatsApp avec la position du véhicule ; la personne lit le message avant de l'envoyer.
+- Onglet **Services** : SOS dépannage (remorquage, carburant, crevaison, batterie, mécanicien), demande de prix d'un traceur, demande d'installation, entretien et démarches (vidange, lavage, assurance, visite technique, pneus neufs, pièces détachées), tontine GPS. Chaque demande part par WhatsApp avec la position du véhicule ; la personne lit le message avant de l'envoyer.
 
 > Testé automatiquement et sur l'émulateur Android 16. Pas encore essayé sur un vrai téléphone : suivre [docs/tests-manuels.md](docs/tests-manuels.md). Captures des écrans : branche `captures`.
 
