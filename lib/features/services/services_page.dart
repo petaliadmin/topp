@@ -1,278 +1,389 @@
 import 'package:flutter/material.dart';
 
-import '../../core/format.dart';
+import '../../core/launch.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
-import '../../domain/tontine.dart';
+import '../../data/app_store.dart';
+import '../../domain/services.dart';
+import '../../domain/tracker.dart';
+import 'assistance_sheet.dart';
+import 'car_service_sheet.dart';
+import 'tontine_page.dart';
 
-class ServicesPage extends StatefulWidget {
-  const ServicesPage({super.key});
+/// Dépannage, vente et pose de traceurs, tontine.
+class ServicesPage extends StatelessWidget {
+  const ServicesPage({required this.store, super.key});
+
+  final AppStore store;
 
   @override
-  State<ServicesPage> createState() => _ServicesPageState();
-}
-
-class _ServicesPageState extends State<ServicesPage> {
-  int _members = 8;
-  int _daily = 500;
-  int _price = 35000;
-
-  @override
-  Widget build(BuildContext context) {
-    final tontine = Tontine(
-      members: _members,
-      dailyContribution: _daily,
-      trackerPrice: _price,
-    );
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tontine GPS')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        children: [
-          _Hero(tontine: tontine),
-          const SectionTitle('Votre groupe'),
-          _Stepper(
-            icon: Icons.groups_outlined,
-            label: 'Membres',
-            display: '$_members',
-            value: _members,
-            min: 4,
-            max: 20,
-            step: 1,
-            onChanged: (v) => setState(() => _members = v),
-          ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Services')),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+      children: [
+        _AssistanceCard(store: store),
+        const SectionTitle('Acheter un traceur'),
+        for (final offer in GpsOffer.values) ...[
+          _OfferCard(offer: offer),
           const SizedBox(height: 10),
-          _Stepper(
-            icon: Icons.savings_outlined,
-            label: 'Cotisation par jour',
-            display: formatCfa(_daily),
-            value: _daily,
-            min: 100,
-            max: 2000,
-            step: 100,
-            onChanged: (v) => setState(() => _daily = v),
-          ),
-          const SizedBox(height: 10),
-          _Stepper(
-            icon: Icons.sell_outlined,
-            label: 'Prix d’un traceur posé',
-            display: formatCfa(_price),
-            value: _price,
-            min: 15000,
-            max: 80000,
-            step: 5000,
-            onChanged: (v) => setState(() => _price = v),
-          ),
-          const SectionTitle('Ordre des tours'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var turn = 1; turn <= _members; turn++)
-                Container(
-                  width: 76,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: turn == 1
-                        ? ToppColors.sun
-                        : scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(ToppRadius.control),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Membre $turn',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: turn == 1
-                              ? ToppColors.ink
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        'jour ${tontine.dayOfTurn(turn)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: turn == 1 ? ToppColors.ink : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
         ],
-      ),
-    );
-  }
-}
-
-/// Résumé en grand, sur fond noir, comme un reçu de course.
-class _Hero extends StatelessWidget {
-  const _Hero({required this.tontine});
-
-  final Tontine tontine;
-
-  @override
-  Widget build(BuildContext context) {
-    const muted = TextStyle(color: Color(0xFFB9BDC4), fontSize: 13);
-    Widget figure(String value, String label) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
+        const SectionTitle('Installation'),
+        OutlinedCard(
+          onTap: () => _showInstallation(context),
+          child: const _Row(
+            icon: Icons.build_circle_outlined,
+            title: 'Faire poser un boîtier',
+            body: 'Un technicien vient poser et cacher le traceur.',
+            action: 'Demander',
           ),
-          Text(label, style: muted),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: ToppColors.ink,
-        borderRadius: BorderRadius.circular(ToppRadius.card + 4),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
+        ),
+        const SectionTitle('Entretien et démarches'),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.45,
+          children: [
+            for (final service in CarService.values)
+              OutlinedCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => showCarServiceSheet(context, store, service),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ToppColors.sun,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'Un traceur pour chacun',
-                        style: TextStyle(
-                          color: ToppColors.ink,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    Icon(
+                      carServiceIcon(service),
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 28,
                     ),
-                    const SizedBox(height: 14),
                     Text(
-                      'Un traceur acheté tous les ${tontine.daysPerTurn} jours.',
+                      service.label,
+                      maxLines: 2,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                     ),
                   ],
                 ),
               ),
-              ExcludeSemantics(
-                child: Image.asset('assets/images/tontine.png', width: 110),
-              ),
-            ],
+          ],
+        ),
+        const SectionTitle('Épargne'),
+        OutlinedCard(
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const TontinePage())),
+          child: const _Row(
+            icon: Icons.savings_outlined,
+            title: 'Tontine GPS',
+            body: 'Un traceur pour chaque membre du groupe.',
+            action: 'Calculer',
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              figure('${tontine.totalDays} j', 'pour tout le groupe'),
-              figure(formatCfa(tontine.totalPerMember), 'par membre'),
-            ],
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Les demandes partent par WhatsApp : vous lisez le message '
+          'avant de l’envoyer.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 13,
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+
+  void _showInstallation(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const _InstallationSheet(),
+  );
 }
 
-/// Réglage par boutons − et +, plus sûr au doigt qu'un curseur.
-class _Stepper extends StatelessWidget {
-  const _Stepper({
+/// Grand bloc du dépannage : le besoin le plus urgent, en haut.
+class _AssistanceCard extends StatelessWidget {
+  const _AssistanceCard({required this.store});
+
+  final AppStore store;
+
+  static IconData iconOf(Assistance kind) => switch (kind) {
+    Assistance.tow => Icons.rv_hookup_rounded,
+    Assistance.fuel => Icons.local_gas_station_rounded,
+    Assistance.puncture => Icons.tire_repair_rounded,
+    Assistance.battery => Icons.battery_alert_rounded,
+    Assistance.mechanic => Icons.car_repair_rounded,
+    Assistance.other => Icons.more_horiz_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+    decoration: BoxDecoration(
+      color: ToppColors.ink,
+      borderRadius: BorderRadius.circular(ToppRadius.card + 4),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: ToppColors.red,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text(
+                'SOS dépannage',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'En panne sur la route ?',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Envoyez votre position au dépanneur.',
+          style: TextStyle(color: Color(0xFFB9BDC4)),
+        ),
+        const SizedBox(height: 16),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.05,
+          children: [
+            for (final kind in Assistance.values)
+              Material(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(ToppRadius.control),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(ToppRadius.control),
+                  onTap: () => showAssistanceSheet(context, store, kind),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(iconOf(kind), color: ToppColors.sun, size: 30),
+                      const SizedBox(height: 8),
+                      FittedBox(
+                        child: Text(
+                          kind.label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.offer});
+
+  final GpsOffer offer;
+
+  @override
+  Widget build(BuildContext context) => OutlinedCard(
+    onTap: () =>
+        openWhatsApp(context, quoteMessage(offer), phone: servicePhone),
+    child: _Row(
+      icon: offer.type.icon,
+      title: offer.label,
+      body: offer.pitch,
+      action: 'Prix',
+    ),
+  );
+}
+
+/// Icône, titre, texte court et action, sur une ligne de carte.
+class _Row extends StatelessWidget {
+  const _Row({
     required this.icon,
-    required this.label,
-    required this.display,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.step,
-    required this.onChanged,
+    required this.title,
+    required this.body,
+    required this.action,
   });
 
   final IconData icon;
-  final String label;
-  final String display;
-  final int value;
-  final int min;
-  final int max;
-  final int step;
-  final ValueChanged<int> onChanged;
+  final String title;
+  final String body;
+  final String action;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget button(IconData icon, String tooltip, int? next) => IconButton(
-      tooltip: tooltip,
-      onPressed: next == null ? null : () => onChanged(next),
-      icon: Icon(icon),
-      style: IconButton.styleFrom(
-        fixedSize: const Size(44, 44),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
+    return Row(
+      children: [
+        IconTile(icon: icon, color: scheme.primary),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                body,
+                style: TextStyle(color: scheme.onSurfaceVariant, height: 1.3),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          action,
+          style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700),
+        ),
+      ],
     );
-    return OutlinedCard(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-      child: Row(
+  }
+}
+
+class _InstallationSheet extends StatefulWidget {
+  const _InstallationSheet();
+
+  @override
+  State<_InstallationSheet> createState() => _InstallationSheetState();
+}
+
+class _InstallationSheetState extends State<_InstallationSheet> {
+  static const _vehicles = [
+    TrackerType.moto,
+    TrackerType.car,
+    TrackerType.truck,
+    TrackerType.tractor,
+  ];
+
+  TrackerType _vehicle = TrackerType.moto;
+  bool _hasDevice = false;
+  final _city = TextEditingController();
+  final _when = TextEditingController();
+
+  @override
+  void dispose() {
+    _city.dispose();
+    _when.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      0,
+      20,
+      20 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
+          Text(
+            'Faire poser un boîtier',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final type in _vehicles)
+                ChoiceChip(
+                  showCheckmark: false,
+                  avatar: Icon(
+                    type.icon,
+                    size: 18,
+                    color: _vehicle == type ? selectedChipColor(context) : null,
                   ),
+                  label: Text(type.label),
+                  selected: _vehicle == type,
+                  onSelected: (_) => setState(() => _vehicle = type),
                 ),
-                Text(
-                  display,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _city,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Ville ou quartier',
+              prefixIcon: Icon(Icons.place_outlined),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          TextField(
+            controller: _when,
+            decoration: const InputDecoration(
+              labelText: 'Quand ? (facultatif)',
+              hintText: 'Samedi matin',
+              prefixIcon: Icon(Icons.event_outlined),
             ),
           ),
-          button(
-            Icons.remove,
-            'Moins : $label',
-            value - step >= min ? value - step : null,
+          const SizedBox(height: 4),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('J’ai déjà le boîtier'),
+            value: _hasDevice,
+            onChanged: (v) => setState(() => _hasDevice = v),
           ),
-          const SizedBox(width: 6),
-          button(
-            Icons.add,
-            'Plus : $label',
-            value + step <= max ? value + step : null,
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: ToppColors.sun,
+              foregroundColor: ToppColors.ink,
+            ),
+            icon: const Icon(Icons.send_rounded),
+            label: const Text('Envoyer sur WhatsApp'),
+            onPressed: _city.text.trim().isEmpty
+                ? null
+                : () => openWhatsApp(
+                    context,
+                    installationMessage(
+                      vehicle: _vehicle,
+                      city: _city.text,
+                      when: _when.text,
+                      hasDevice: _hasDevice,
+                    ),
+                    phone: servicePhone,
+                  ),
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }

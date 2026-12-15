@@ -8,10 +8,26 @@ String mapLink(Fix fix) {
   return 'https://www.openstreetmap.org/?mlat=$lat&mlon=$lng#map=16/$lat/$lng';
 }
 
-Future<void> openWhatsApp(BuildContext context, String message) => _open(
+/// Ouvre WhatsApp avec le message prêt, vers [phone] s'il est donné,
+/// sinon vers le contact que la personne choisit. L'envoi reste à elle.
+Future<void> openWhatsApp(
+  BuildContext context,
+  String message, {
+  String phone = '',
+}) => _open(
   context,
-  Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}'),
+  Uri.parse(
+    'https://wa.me/${phone.replaceAll(RegExp(r'[^0-9]'), '')}'
+    '?text=${Uri.encodeComponent(message)}',
+  ),
   'WhatsApp ne s’ouvre pas sur ce téléphone.',
+);
+
+/// Ouvre le clavier d'appel avec le numéro. L'appel reste à la personne.
+Future<void> openDialer(BuildContext context, String phone) => _open(
+  context,
+  Uri(scheme: 'tel', path: phone),
+  'Impossible d’ouvrir le téléphone.',
 );
 
 /// Ouvre l'application SMS avec le texte prêt. L'envoi reste à la personne.

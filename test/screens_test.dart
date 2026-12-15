@@ -148,6 +148,21 @@ void main() {
           '${i + 4}_${tab == 'Réglages' ? 'reglages' : tab.toLowerCase()}',
         );
       }
+      await tester.tap(find.text('Services').last);
+      await tester.pump();
+      await tester.drag(find.text('Acheter un traceur'), const Offset(0, -900));
+      await tester.pump();
+      await shot('5a_services_bas');
+      await tester.drag(
+        find.text('Entretien et démarches'),
+        const Offset(0, 1600),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Crevaison'));
+      await tester.pump();
+      await shot('5b_depannage');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Ajouter'));
       await tester.pump();
       await shot('7_ajouter');

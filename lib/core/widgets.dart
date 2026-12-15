@@ -272,3 +272,7 @@ class EmptyState extends StatelessWidget {
 
 void showMessage(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// Couleur du texte d'une puce choisie, pour que son icône reste visible.
+Color? selectedChipColor(BuildContext context) =>
+    ChipTheme.of(context).secondaryLabelStyle?.color;
