@@ -72,11 +72,12 @@ ThemeData toppTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: soft,
-      border: OutlineInputBorder(
+      // Bordure « soulignée » : l'étiquette reste dans le champ coloré.
+      border: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide.none,
       ),
-      focusedBorder: OutlineInputBorder(
+      focusedBorder: UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: ink, width: 1.5),
       ),
@@ -91,6 +92,12 @@ ThemeData toppTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
     ),
   );
+}
+
+extension StatusColors on ColorScheme {
+  Color get online => brightness == Brightness.dark
+      ? const Color(0xFF5DD693)
+      : ToppColors.green;
 }
 
 extension TrackerTypeIcon on TrackerType {

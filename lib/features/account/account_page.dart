@@ -62,7 +62,7 @@ class _AccountPageState extends State<AccountPage> {
           controller: _contact,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(
-            hintText: 'Numéro prévenu par SMS en cas de SOS',
+            hintText: 'Numéro pour le SOS par SMS',
           ),
           onChanged: (v) => _store.setTrustedContact(v.trim()),
         ),

@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, captures-ecrans]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -42,7 +43,7 @@ jobs:
           path: test/captures/*.png
           retention-days: 30
       - name: Publier les captures sur leur branche
-        if: github.event_name == 'push'
+        if: github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'push'
         run: |
           cd test/captures
           git init -q -b captures

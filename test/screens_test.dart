@@ -92,6 +92,8 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
+      // De vraies ombres sur les captures, au lieu d'un contour noir.
+      debugDisableShadows = false;
       final store = (await tester.runAsync(seededStore))!;
       await tester.pumpWidget(ToppApp(store: store));
 
@@ -109,6 +111,9 @@ void main() {
       }
 
       await shot('1_carte');
+      // Échoue si le panneau recouvre le bouton.
+      await tester.tap(find.byTooltip('Voir tous les traceurs'));
+      await tester.pump();
       await tester.tap(find.text('Jakarta de Modou'));
       await tester.pump();
       await shot('2_fiche');
@@ -128,6 +133,7 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(store.db.close);
+      debugDisableShadows = true;
     });
   }
 }

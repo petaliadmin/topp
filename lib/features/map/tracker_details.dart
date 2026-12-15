@@ -247,7 +247,7 @@ class _Header extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w500,
                   color: fresh
-                      ? ToppColors.green
+                      ? Theme.of(context).colorScheme.online
                       : Theme.of(context).colorScheme.error,
                 ),
               ),

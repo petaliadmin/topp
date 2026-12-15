@@ -14,7 +14,7 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 - SMS de configuration prêts à envoyer au boîtier.
 - Alerte vocale à la sortie d'une zone, partage WhatsApp, SOS par SMS, calcul de tontine.
 
-> Première version : le code doit encore passer sa première compilation et un essai sur un vrai téléphone.
+> Première version : compilée et testée automatiquement, pas encore essayée sur un vrai téléphone. Captures des écrans : branche `captures`.
 
 ## Démarrer
 

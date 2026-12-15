@@ -42,6 +42,9 @@ class _MapPageState extends State<MapPage> {
   DateTime? _trackEnd;
   bool _mapReady = false;
 
+  /// Hauteur de l'écran sans la barre de navigation.
+  double _height = 0;
+
   AppStore get _store => widget.store;
 
   Tracker? get _selected => switch (widget.selectedId) {
@@ -83,8 +86,7 @@ class _MapPageState extends State<MapPage> {
   /// Centre [point] dans la partie de la carte que le panneau laisse visible.
   void _focus(LatLng point, double zoom) {
     if (!_mapReady) return;
-    final height = MediaQuery.sizeOf(context).height;
-    _map.move(point, zoom, offset: Offset(0, -height * _sheetSize / 2.4));
+    _map.move(point, zoom, offset: Offset(0, -_height * _sheetSize / 2.4));
   }
 
   void _showAll() {
@@ -93,11 +95,10 @@ class _MapPageState extends State<MapPage> {
     if (fixes.length == 1) {
       return _focus(LatLng(fixes.first.lat, fixes.first.lng), 13);
     }
-    final height = MediaQuery.sizeOf(context).height;
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: [for (final f in fixes) LatLng(f.lat, f.lng)],
-        padding: EdgeInsets.fromLTRB(56, 130, 56, height * _sheetSize),
+        padding: EdgeInsets.fromLTRB(56, 130, 56, _height * _sheetSize + 60),
         maxZoom: 15,
       ),
     );
@@ -119,7 +120,14 @@ class _MapPageState extends State<MapPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      _height = constraints.maxHeight;
+      return _buildPage();
+    },
+  );
+
+  Widget _buildPage() {
     final selected = _selected;
     return PopScope(
       canPop: selected == null,
@@ -146,7 +154,7 @@ class _MapPageState extends State<MapPage> {
           ),
           Positioned(
             right: 12,
-            bottom: MediaQuery.sizeOf(context).height * _sheetSize - 56,
+            bottom: _height * _sheetSize + 12,
             child: _RoundButton(
               icon: Icons.zoom_out_map,
               label: 'Voir tous les traceurs',
