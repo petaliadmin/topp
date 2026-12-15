@@ -58,3 +58,45 @@ jobs:
           path: build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
           retention-days: 30
+
+  # Lot 2 : le serveur démarre, reçoit un boîtier simulé, se sauvegarde
+  # et se restaure. Aucun secret : mots de passe jetables, créés ici.
+  serveur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.local.yml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fichier .env jetable
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "DOMAIN=gps.exemple.sn"
+            echo "INGEST_DOMAIN=positions.gps.exemple.sn"
+            echo "ACME_EMAIL=ci@exemple.sn"
+          } > .env
+      - name: Configuration de production valide
+        run: docker compose config --quiet
+      - name: Démarrer Traccar et PostgreSQL
+        run: $COMPOSE up -d --wait postgres traccar
+      - name: Boîtier simulé jusqu'à l'API lue par l'application
+        run: |
+          $COMPOSE run --rm -T \
+            -e ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+            -e APP_PASSWORD="$(openssl rand -hex 12)" \
+            tools python /scripts/end_to_end.py
+      - name: Sauvegarde et essai de restauration
+        run: |
+          $COMPOSE run --rm -T -e BACKUP_NOW=1 backup
+          cat backups/last-restore-test.txt
+          grep -q "restauration OK" backups/last-restore-test.txt
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: $COMPOSE logs --tail 100
+      - name: Arrêter
+        if: always()
+        run: $COMPOSE down -v

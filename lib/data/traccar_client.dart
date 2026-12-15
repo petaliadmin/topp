@@ -33,14 +33,19 @@ class ServerConfig {
 }
 
 class ServerException implements Exception {
-  const ServerException(this.statusCode);
+  const ServerException(this.statusCode, {this.path = '', this.reason = ''});
 
   final int statusCode;
+
+  /// Chemin demandé et début de la réponse : pour comprendre un refus,
+  /// sans jamais le jeton.
+  final String path;
+  final String reason;
 
   bool get isAuthError => statusCode == 401 || statusCode == 403;
 
   @override
-  String toString() => 'ServerException($statusCode)';
+  String toString() => 'ServerException($statusCode $path $reason)';
 }
 
 /// Échanges avec un serveur Traccar, qui reçoit tous les types de boîtiers.
@@ -126,7 +131,12 @@ class TraccarClient {
 
   static void _check(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ServerException(response.statusCode);
+      final body = response.body;
+      throw ServerException(
+        response.statusCode,
+        path: response.request?.url.path ?? '',
+        reason: body.length > 160 ? body.substring(0, 160) : body,
+      );
     }
   }
 

@@ -1,0 +1,15 @@
+# Certificats Let's Encrypt obtenus et renouvelés tout seuls.
+{
+	email {$ACME_EMAIL}
+}
+
+# Interface Traccar et API lue par l'application.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy traccar:8082
+}
+
+# Positions envoyées par les téléphones (protocole OsmAnd), en HTTPS.
+{$INGEST_DOMAIN} {
+	reverse_proxy traccar:5055
+}

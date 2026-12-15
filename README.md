@@ -38,6 +38,10 @@ flutter build apk --dart-define=TOPP_SERVICE_PHONE=+221XXXXXXXXX
 
 Sans numéro, WhatsApp demande à qui envoyer, et les boutons SMS et Appeler sont cachés. Aucun prix n'est affiché dans l'application : il dépend des fournisseurs.
 
+## Serveur
+
+Le dossier [`infra/`](infra/README.md) installe Traccar, PostgreSQL, le HTTPS automatique et une sauvegarde quotidienne vérifiée, avec Docker Compose. Coût relevé : environ 7 € HT par mois chez Hetzner, sans le nom de domaine. Le guide va de la commande du serveur jusqu'au premier boîtier affiché dans l'application.
+
 ## Organisation
 
 | Dossier | Rôle |
@@ -48,6 +52,7 @@ Sans numéro, WhatsApp demande à qui envoyer, et les boutons SMS et Appeler son
 | `lib/core` | Thème, formats, composants partagés |
 | `branding` | Logo (SVG et PNG), icône 1024 px et icône Play Store 512 px |
 | `tool/brand` | Script qui dessine le logo, les icônes Android et les illustrations |
+| `infra` | Serveur : Docker Compose, scripts de sauvegarde, boîtier simulé |
 
 Pour changer le logo ou une illustration, modifier `tool/brand/generate_brand.py` puis :
 

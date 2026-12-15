@@ -1,0 +1,107 @@
+# Serveur Topp : Traccar + PostgreSQL + HTTPS automatique + sauvegarde.
+# Guide pas à pas : infra/README.md. Les secrets sont dans .env (jamais commité).
+name: topp
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: traccar
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Mettre POSTGRES_PASSWORD dans .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traccar -d traccar"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Aucun port publié : la base n'est joignable que par Traccar et la sauvegarde.
+
+  traccar:
+    image: traccar/traccar:6.18.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Réglages par variables : database.url devient DATABASE_URL, etc.
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      DATABASE_DRIVER: org.postgresql.Driver
+      DATABASE_URL: jdbc:postgresql://postgres:5432/traccar
+      DATABASE_USER: traccar
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      # Seuls les protocoles que Topp sait ajouter écoutent.
+      PROTOCOLS_ENABLE: jt808,osmand,gt06,h02,gps103,teltonika
+      # Ports écrits en clair : ce sont ceux que l'application envoie aux boîtiers.
+      OSMAND_PORT: "5055"
+      GPS103_PORT: "5001"
+      H02_PORT: "5013"
+      JT808_PORT: "5015"
+      GT06_PORT: "5023"
+      TELTONIKA_PORT: "5027"
+      WEB_SHOW_STACK_TRACES: "false"
+      WEB_URL: https://${DOMAIN:-localhost}
+    volumes:
+      - logs:/opt/traccar/logs
+    # Ports des boîtiers, en TCP. L'interface web (8082) et la réception des
+    # téléphones (5055) ne passent que par Caddy, en HTTPS.
+    ports:
+      - "5001:5001"   # Coban TK103 (gps103)
+      - "5013:5013"   # SinoTrack H02
+      - "5015:5015"   # JT/T 808
+      - "5023:5023"   # Concox GT06
+      - "5027:5027"   # Teltonika
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - traccar
+    environment:
+      DOMAIN: ${DOMAIN:?Mettre DOMAIN dans .env}
+      INGEST_DOMAIN: ${INGEST_DOMAIN:?Mettre INGEST_DOMAIN dans .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Mettre ACME_EMAIL dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: traccar
+      PGDATABASE: traccar
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_HOUR: ${BACKUP_HOUR:-03}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: Africa/Dakar
+    volumes:
+      - ./backups:/backups
+      - ./scripts:/scripts:ro
+
+  # Outils lancés à la main : docker compose run --rm tools python /scripts/…
+  tools:
+    image: python:3.13-alpine
+    profiles: ["tools"]
+    environment:
+      TRACCAR_URL: http://traccar:8082
+      DEVICE_HOST: traccar
+    volumes:
+      - ./scripts:/scripts:ro
+
+volumes:
+  db:
+  logs:
+  caddy_data:
+  caddy_config:
