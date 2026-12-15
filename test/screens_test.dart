@@ -1,0 +1,126 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:topp/app.dart';
+import 'package:topp/data/app_database.dart';
+import 'package:topp/data/app_store.dart';
+import 'package:topp/domain/place.dart';
+import 'package:topp/domain/protocol.dart';
+import 'package:topp/domain/tracker.dart';
+
+/// Parcourt chaque écran sur un petit Android (360 x 640) et échoue au moindre
+/// débordement. Avec `--update-goldens`, enregistre aussi les images.
+void main() {
+  sqfliteFfiInit();
+
+  setUpAll(() async {
+    final onest = FontLoader('Onest');
+    for (final w in ['400Regular', '500Medium', '600SemiBold', '700Bold']) {
+      onest.addFont(rootBundle.load('assets/fonts/Onest_$w.ttf'));
+    }
+    await onest.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
+
+  Future<AppStore> seededStore() async {
+    final store = AppStore(
+      db: await AppDatabase.open(
+        factory: databaseFactoryFfiNoIsolate,
+        path: inMemoryDatabasePath,
+      ),
+      places: PlaceIndex.fromJson(
+        File('assets/places.json').readAsStringSync(),
+      ),
+    );
+    final now = DateTime.now();
+    final moto = await store.addTracker(
+      name: 'Jakarta de Modou',
+      type: TrackerType.moto,
+      protocol: LinkProtocol.h02,
+      identifier: '9170123456',
+    );
+    for (var i = 20; i >= 0; i--) {
+      await store.record(
+        moto.id,
+        Fix(
+          lat: 14.791 - (20 - i) * 0.004,
+          lng: -16.926 - (20 - i) * 0.003,
+          time: now.subtract(Duration(minutes: i)),
+          speedKmh: 42,
+          heading: 215,
+          battery: 86,
+        ),
+        synced: true,
+      );
+    }
+    final boat = await store.addTracker(
+      name: 'Pirogue Yaay Fatou',
+      type: TrackerType.boat,
+      protocol: LinkProtocol.osmand,
+      identifier: 'pirogue-01',
+    );
+    await store.record(
+      boat.id,
+      Fix(
+        lat: 14.98,
+        lng: -17.3,
+        time: now.subtract(const Duration(minutes: 40)),
+        speedKmh: 12,
+      ),
+      synced: true,
+    );
+    return store;
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets('tous les écrans, thème ${brightness.name}', (tester) async {
+      tester.view
+        ..physicalSize = const Size(720, 1280)
+        ..devicePixelRatio = 2;
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      final store = (await tester.runAsync(seededStore))!;
+      await tester.pumpWidget(ToppApp(store: store));
+
+      Future<void> shot(String name) async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        if (autoUpdateGoldenFiles) {
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('captures/${brightness.name}_$name.png'),
+          );
+        }
+      }
+
+      await shot('1_carte');
+      await tester.tap(find.text('Jakarta de Modou'));
+      await tester.pump();
+      await shot('2_fiche');
+      await tester.drag(find.text('Jakarta de Modou'), const Offset(0, -320));
+      await shot('3_fiche_ouverte');
+      for (final (i, tab) in ['Alertes', 'Services', 'Réglages'].indexed) {
+        await tester.tap(find.text(tab).last);
+        await tester.pump();
+        await shot('${i + 4}_${tab == 'Réglages' ? 'reglages' : tab.toLowerCase()}');
+      }
+      await tester.tap(find.text('Ajouter'));
+      await tester.pump();
+      await shot('7_ajouter');
+      await tester.tap(find.text('Continuer'));
+      await tester.pump();
+      await shot('8_appareil');
+
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+}
