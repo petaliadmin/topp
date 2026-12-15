@@ -50,18 +50,20 @@ class SyncService {
     _timer?.cancel();
     try {
       final trackers = await db.trackers();
-      // Traccar refuse les positions d'un appareil inconnu : on le déclare
-      // avant d'envoyer quoi que ce soit.
+      // On déclare et on lit avant d'envoyer : Traccar refuse les positions
+      // d'un appareil inconnu, et un envoi en échec ne doit pas empêcher de
+      // voir les autres traceurs.
       final remote = await client.latestFixes();
       for (final tracker in trackers) {
         if (!remote.containsKey(tracker.identifier)) {
           await client.registerDevice(tracker);
-        }
-        if (tracker.isThisPhone) {
-          await _push(client, tracker);
-        } else if (remote[tracker.identifier] case final fix?) {
+        } else if (remote[tracker.identifier] case final fix?
+            when !tracker.isThisPhone) {
           await onFix(tracker, fix);
         }
+      }
+      for (final tracker in trackers.where((t) => t.isThisPhone)) {
+        await _push(client, tracker);
       }
       _failures = 0;
       _report(client, SyncState.upToDate);
