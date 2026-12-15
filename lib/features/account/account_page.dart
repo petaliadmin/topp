@@ -7,6 +7,7 @@ import '../../data/app_store.dart';
 import '../../data/demo_data.dart';
 import '../../data/sync_service.dart';
 import '../../data/traccar_client.dart';
+import '../reliability/reliability_card.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({required this.store, super.key});
@@ -64,6 +65,10 @@ class _AccountPageState extends State<AccountPage> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
+        if (_store.thisPhone != null) ...[
+          const SectionTitle('Fiabilité du suivi'),
+          ReliabilityCard(store: _store),
+        ],
         const SectionTitle('Contact de confiance'),
         TextField(
           controller: _contact,

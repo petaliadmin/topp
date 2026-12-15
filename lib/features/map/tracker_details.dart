@@ -10,6 +10,7 @@ import '../../data/gps_recorder.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
 import '../../domain/tracker.dart';
+import '../reliability/reliability_card.dart';
 
 class TrackerDetails extends StatelessWidget {
   const TrackerDetails({
@@ -46,6 +47,8 @@ class TrackerDetails extends StatelessWidget {
         if (tracker.isThisPhone) ...[
           const SizedBox(height: 16),
           _RecordButton(store: store),
+          const SectionTitle('Fiabilité du suivi'),
+          ReliabilityCard(store: store),
         ],
         if (fix != null) ...[
           const SizedBox(height: 18),
