@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
+  <title>Topp</title>
+  <rect x="18" y="18" width="72" height="72" rx="16.5" fill="#FFC72C"/>
+  <path d="M48,82 C48,82 32,66 32,52 A16,16 0 1 1 64,52 C64,66 48,82 48,82 Z M41,52 A7,7 0 1 0 55,52 A7,7 0 1 0 41,52 Z" fill="#101216" fill-rule="evenodd"/>
+  <path d="M51.99,29.35 A23,23 0 0 1 70.65,48.01" fill="none" stroke="#101216" stroke-width="4" stroke-linecap="round"/>
+  <path d="M53.21,22.46 A30,30 0 0 1 77.54,46.79" fill="none" stroke="#101216" stroke-width="4" stroke-linecap="round"/>
+</svg>

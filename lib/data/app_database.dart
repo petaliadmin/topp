@@ -200,11 +200,10 @@ class AppDatabase {
       r['key']! as String: r['value']! as String,
   };
 
-  Future<void> saveSetting(String key, String value) => _db.insert(
-    'settings',
-    {'key': key, 'value': value},
-    conflictAlgorithm: ConflictAlgorithm.replace,
-  );
+  Future<void> saveSetting(String key, String value) => _db.insert('settings', {
+    'key': key,
+    'value': value,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   // ------------------------------------------------------------- conversions
 

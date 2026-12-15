@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:geolocator/geolocator.dart';
 
@@ -21,17 +22,7 @@ class GpsRecorder {
     required void Function() onStopped,
   }) async {
     if (isRecording) return null;
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      return GpsProblem.serviceOff;
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.deniedForever) {
-      return GpsProblem.deniedForever;
-    }
-    if (permission == LocationPermission.denied) return GpsProblem.denied;
+    if (await ensureLocationAccess() case final problem?) return problem;
 
     // 25 m ou 15 s : assez précis pour un trajet, économe en batterie.
     final settings = AndroidSettings(
@@ -43,6 +34,9 @@ class GpsRecorder {
         notificationText: 'Ouvrez Topp pour arrêter à tout moment.',
         enableWakeLock: true,
         setOngoing: true,
+        // Repère monochrome, dessiné par tool/brand/generate_brand.py.
+        notificationIcon: AndroidResource(name: 'ic_notification'),
+        color: Color(0xFFFFC72C),
       ),
     );
     _subscription = Geolocator.getPositionStream(locationSettings: settings)
@@ -69,5 +63,49 @@ class GpsRecorder {
     final subscription = _subscription;
     _subscription = null;
     await subscription?.cancel();
+  }
+}
+
+/// Demande l'accès à la position si besoin. Renvoie `null` s'il est accordé.
+Future<GpsProblem?> ensureLocationAccess() async {
+  if (!await Geolocator.isLocationServiceEnabled()) {
+    return GpsProblem.serviceOff;
+  }
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  if (permission == LocationPermission.deniedForever) {
+    return GpsProblem.deniedForever;
+  }
+  if (permission == LocationPermission.denied) return GpsProblem.denied;
+  return null;
+}
+
+/// Position actuelle de ce téléphone, sans l'enregistrer.
+///
+/// Prend d'abord la dernière position connue pour répondre tout de suite,
+/// puis une position fraîche si elle arrive en moins de 10 secondes.
+Stream<Fix> currentPosition() async* {
+  Fix toFix(Position p) => Fix(
+    lat: p.latitude,
+    lng: p.longitude,
+    time: p.timestamp,
+    heading: p.heading < 0 ? 0 : p.heading,
+    accuracyM: p.accuracy,
+  );
+  final last = await Geolocator.getLastKnownPosition();
+  if (last != null) yield toFix(last);
+  try {
+    yield toFix(
+      await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      ),
+    );
+  } on Exception catch (_) {
+    // Pas de position fraîche à temps : la dernière connue suffit.
   }
 }

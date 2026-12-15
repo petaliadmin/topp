@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../core/launch.dart';
+import '../../core/status.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
@@ -9,7 +10,6 @@ import '../../data/gps_recorder.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
 import '../../domain/tracker.dart';
-import 'tracker_list.dart';
 
 class TrackerDetails extends StatelessWidget {
   const TrackerDetails({
@@ -18,6 +18,7 @@ class TrackerDetails extends StatelessWidget {
     required this.track,
     required this.controller,
     required this.onRemoved,
+    this.me,
     super.key,
   });
 
@@ -27,11 +28,15 @@ class TrackerDetails extends StatelessWidget {
   final ScrollController controller;
   final VoidCallback onRemoved;
 
+  /// Position de ce téléphone, si connue : pour dire à quelle distance on est.
+  final Fix? me;
+
   Fix? get _fix => store.lastFixes[tracker.id];
 
   @override
   Widget build(BuildContext context) {
     final fix = _fix;
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       controller: controller,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
@@ -45,31 +50,45 @@ class TrackerDetails extends StatelessWidget {
         if (fix != null) ...[
           const SizedBox(height: 18),
           _buildActions(context, fix),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          _buildFacts(context, fix),
+          const SizedBox(height: 14),
           _buildPlace(context, fix),
-          const SizedBox(height: 16),
-          _buildFacts(fix),
-          if (track.length > 1) ..._buildTrack(),
+          if (track.length > 1) ..._buildTrack(context),
           const SectionTitle('Sécurité'),
-          _FenceEditor(store: store, tracker: tracker, fix: fix),
+          OutlinedCard(
+            padding: const EdgeInsets.fromLTRB(16, 6, 12, 10),
+            child: _FenceEditor(store: store, tracker: tracker, fix: fix),
+          ),
         ],
         const SectionTitle('Appareil'),
-        Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
-        SelectableText('Identifiant : ${tracker.identifier}'),
-        const SizedBox(height: 8),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
+        OutlinedCard(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _InfoRow(label: 'Type', value: tracker.protocol.label),
+              _InfoRow(label: 'Port', value: '${tracker.protocol.port}'),
+              _InfoRow(
+                label: 'Identifiant',
+                value: tracker.identifier,
+                selectable: true,
+              ),
+            ],
           ),
+        ),
+        const SizedBox(height: 10),
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: scheme.error),
+          icon: const Icon(Icons.delete_outline),
           onPressed: () => _confirmRemoval(context),
-          child: const Text('Retirer ce traceur'),
+          label: const Text('Retirer ce traceur'),
         ),
       ],
     );
   }
 
   Widget _buildActions(BuildContext context, Fix fix) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceAround,
     children: [
       _Action(
         icon: Icons.volume_up_outlined,
@@ -79,16 +98,24 @@ class TrackerDetails extends StatelessWidget {
           if (near != null) store.speak(positionPhrase(tracker, near));
         },
       ),
+      const SizedBox(width: 8),
+      _Action(
+        icon: Icons.directions_outlined,
+        label: 'Itinéraire',
+        onPressed: () => openDirections(context, fix),
+      ),
+      const SizedBox(width: 8),
       _Action(
         icon: Icons.ios_share,
         label: 'WhatsApp',
-        isPrimary: true,
+        style: _ActionStyle.primary,
         onPressed: () => openWhatsApp(context, _shareText(fix)),
       ),
+      const SizedBox(width: 8),
       _Action(
-        icon: Icons.sos,
+        icon: Icons.emergency_share_outlined,
         label: 'SOS',
-        isDanger: true,
+        style: _ActionStyle.danger,
         onPressed: () => _confirmSos(context, fix),
       ),
     ],
@@ -98,58 +125,167 @@ class TrackerDetails extends StatelessWidget {
       '${tracker.name} est ${store.places.describe(fix.lat, fix.lng)} '
       '(vu à ${formatClock(fix.time)}).\n${mapLink(fix)}';
 
+  /// Le repère, en français et en wolof, comme on le dirait au téléphone.
   Widget _buildPlace(BuildContext context, Fix fix) {
+    final scheme = Theme.of(context).colorScheme;
     final near = store.places.nearest(fix.lat, fix.lng);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(Icons.place, color: Theme.of(context).colorScheme.primary),
-      title: Text(
-        capitalize(store.places.describe(fix.lat, fix.lng)),
-        style: const TextStyle(fontWeight: FontWeight.w600),
+    return SoftCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: ToppColors.sun,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.place, color: ToppColors.ink, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  capitalize(store.places.describe(fix.lat, fix.lng)),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                  ),
+                ),
+                if (near != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '« ${positionPhrase(tracker, near).wolof} »',
+                    style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (me case final me? when !tracker.isThisPhone) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.near_me, size: 16, color: scheme.primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${formatKm(distanceKm(me.lat, me.lng, fix.lat, fix.lng))} '
+                        'de vous',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
-      subtitle: near == null
-          ? null
-          : Text(positionPhrase(tracker, near).wolof),
     );
   }
 
-  Widget _buildFacts(Fix fix) => SoftCard(
-    child: Row(
+  Widget _buildFacts(BuildContext context, Fix fix) {
+    final scheme = Theme.of(context).colorScheme;
+    final battery = fix.battery;
+    return Row(
       children: [
-        _Fact(value: '${fix.speedKmh.round()} km/h', label: 'Vitesse'),
-        _Fact(value: formatKm(trackLengthKm(track)), label: 'En 24 h'),
         _Fact(
-          value: fix.battery == null ? '—' : '${fix.battery} %',
+          icon: Icons.speed,
+          value: '${fix.speedKmh.round()}',
+          unit: 'km/h',
+          label: 'Vitesse',
+        ),
+        const SizedBox(width: 10),
+        _Fact(
+          icon: Icons.route_outlined,
+          value: formatKm(trackLengthKm(track)).replaceFirst(' km', ''),
+          unit: 'km',
+          label: 'En 24 h',
+        ),
+        const SizedBox(width: 10),
+        _Fact(
+          icon: battery != null && battery < 20
+              ? Icons.battery_alert
+              : Icons.battery_std,
+          value: battery == null ? '—' : '$battery',
+          unit: battery == null ? '' : '%',
           label: 'Batterie',
+          color: battery != null && battery < 20 ? scheme.error : null,
         ),
       ],
-    ),
-  );
+    );
+  }
 
-  List<Widget> _buildTrack() => [
-    const SectionTitle('Trajet des dernières 24 h'),
-    for (final (icon, fix) in [
-      (Icons.trip_origin, track.first),
-      (Icons.circle, track.last),
-    ])
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
+  /// Frise départ → maintenant, comme le suivi d'une course.
+  List<Widget> _buildTrack(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final start = track.first;
+    final end = track.last;
+    Widget stop(Fix fix, {required bool isEnd}) => Row(
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isEnd ? scheme.primary : scheme.surface,
+            border: Border.all(color: scheme.primary, width: 4),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            capitalize(store.places.describe(fix.lat, fix.lng)),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: isEnd ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          formatClock(fix.time),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: isEnd ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    return [
+      SectionTitle(
+        'Trajet des dernières 24 h',
+        trailing: Text(
+          formatKm(trackLengthKm(track)),
+          style: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary),
+        ),
+      ),
+      OutlinedCard(
+        child: Column(
           children: [
-            Icon(icon, size: 14, color: ToppColors.blue),
-            const SizedBox(width: 12),
-            Text(
-              formatClock(fix.time),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            stop(start, isEnd: false),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 3,
+                height: 26,
+                margin: const EdgeInsets.only(left: 6.5),
+                color: scheme.primary.withValues(alpha: 0.35),
+              ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(capitalize(store.places.describe(fix.lat, fix.lng))),
-            ),
+            stop(end, isEnd: true),
           ],
         ),
       ),
-  ];
+    ];
+  }
 
   Future<void> _confirmSos(BuildContext context, Fix fix) async {
     final contact = store.trustedContact;
@@ -222,39 +358,52 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final fix = this.fix;
     final now = DateTime.now();
-    final fresh = fix != null && now.difference(fix.time) <= staleAfter;
-    final status = fix == null
-        ? 'En attente du premier signal'
-        : fresh
-        ? 'En ligne'
-        : 'Vu ${formatAge(fix.time, now)}';
+    final status = TrackerStatus.of(fix, now);
+    final scheme = Theme.of(context).colorScheme;
+    final detail = switch (status) {
+      TrackerStatus.waiting => 'En attente du premier signal',
+      TrackerStatus.moving => 'En route · ${status.short(fix, now)}',
+      TrackerStatus.stopped => 'En ligne · à l’arrêt',
+      TrackerStatus.offline => 'Vu ${formatAge(fix!.time, now)}',
+    };
     return Row(
       children: [
+        TrackerAvatar(type: tracker.type, status: status, size: 60),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 tracker.name,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 2),
-              Text(
-                status,
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  color: fresh
-                      ? Theme.of(context).colorScheme.online
-                      : Theme.of(context).colorScheme.error,
-                ),
-              ),
+              const SizedBox(height: 6),
+              StatusPill(status: status, text: detail),
             ],
           ),
         ),
-        IconTile(icon: tracker.type.icon),
+        if (fix != null) ...[
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatClock(fix.time),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                'dernier signal',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -270,13 +419,18 @@ class _RecordButton extends StatelessWidget {
       ? FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Colors.white,
           ),
-          icon: const Icon(Icons.stop),
+          icon: const Icon(Icons.stop_rounded),
           label: const Text('Arrêter le suivi'),
           onPressed: store.stopRecording,
         )
       : FilledButton.icon(
-          icon: const Icon(Icons.play_arrow),
+          style: FilledButton.styleFrom(
+            backgroundColor: ToppColors.sun,
+            foregroundColor: ToppColors.ink,
+          ),
+          icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Démarrer le suivi'),
           onPressed: () => startRecording(context, store),
         );
@@ -285,13 +439,15 @@ class _RecordButton extends StatelessWidget {
 Future<void> startRecording(BuildContext context, AppStore store) async {
   final problem = await store.startRecording();
   if (problem == null || !context.mounted) return;
-  showMessage(context, switch (problem) {
-    GpsProblem.serviceOff => 'Activez la localisation du téléphone.',
-    GpsProblem.denied => 'Topp a besoin de votre accord pour lire le GPS.',
-    GpsProblem.deniedForever =>
-      'Autorisez la position dans Paramètres > Applications > Topp.',
-  });
+  showMessage(context, gpsProblemMessage(problem));
 }
+
+String gpsProblemMessage(GpsProblem problem) => switch (problem) {
+  GpsProblem.serviceOff => 'Activez la localisation du téléphone.',
+  GpsProblem.denied => 'Topp a besoin de votre accord pour lire le GPS.',
+  GpsProblem.deniedForever =>
+    'Autorisez la position dans Paramètres > Applications > Topp.',
+};
 
 class _FenceEditor extends StatefulWidget {
   const _FenceEditor({
@@ -330,17 +486,37 @@ class _FenceEditorState extends State<_FenceEditor> {
   Widget build(BuildContext context) {
     final fence = widget.tracker.fence;
     final radius = _dragging ?? fence?.radiusKm ?? 5.0;
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('M’alerter s’il sort d’une zone'),
+          secondary: IconTile(
+            icon: Icons.shield_outlined,
+            color: fence == null ? null : scheme.online,
+          ),
+          title: const Text(
+            'M’alerter s’il sort d’une zone',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
           value: fence != null,
           onChanged: (on) => _save(on ? 5 : null),
         ),
         if (fence != null) ...[
-          Text('Rayon de la zone : ${radius.round()} km'),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Expanded(child: Text('Rayon de la zone')),
+              Text(
+                '${radius.round()} km',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
           Slider(
             min: 1,
             max: 60,
@@ -364,70 +540,168 @@ class _FenceEditorState extends State<_FenceEditor> {
   }
 }
 
+enum _ActionStyle { plain, primary, danger }
+
+/// Grande tuile d'action, comme les raccourcis d'une course Yango.
 class _Action extends StatelessWidget {
   const _Action({
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.isPrimary = false,
-    this.isDanger = false,
+    this.style = _ActionStyle.plain,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
-  final bool isPrimary;
-  final bool isDanger;
+  final _ActionStyle style;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        IconButton(
-          tooltip: label,
-          onPressed: onPressed,
-          icon: Icon(icon),
-          style: IconButton.styleFrom(
-            fixedSize: const Size(56, 56),
-            backgroundColor: isPrimary
-                ? scheme.primary
-                : scheme.surfaceContainerHighest,
-            foregroundColor: isPrimary
-                ? scheme.onPrimary
-                : isDanger
-                ? scheme.error
-                : scheme.onSurface,
+    final (background, foreground) = switch (style) {
+      _ActionStyle.plain => (scheme.surfaceContainerHighest, scheme.onSurface),
+      _ActionStyle.primary => (scheme.onSurface, scheme.surface),
+      _ActionStyle.danger => (
+        scheme.error.withValues(alpha: 0.12),
+        scheme.error,
+      ),
+    };
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: background,
+          borderRadius: BorderRadius.circular(ToppRadius.card),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              child: Column(
+                children: [
+                  Icon(icon, color: foreground, size: 26),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact({required this.value, required this.label});
+  const _Fact({
+    required this.icon,
+    required this.value,
+    required this.unit,
+    required this.label,
+    this.color,
+  });
 
+  final IconData icon;
   final String value;
+  final String unit;
   final String label;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: OutlinedCard(
+        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: color ?? scheme.onSurfaceVariant),
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: value,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  TextSpan(
+                    text: unit.isEmpty ? '' : ' $unit',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
-        Text(label, style: const TextStyle(fontSize: 13)),
-      ],
-    ),
-  );
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.label,
+    required this.value,
+    this.selectable = false,
+  });
+
+  final String label;
+  final String value;
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontWeight: FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 100,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: selectable
+                ? SelectableText(value, style: style)
+                : Text(value, style: style),
+          ),
+        ],
+      ),
+    );
+  }
 }

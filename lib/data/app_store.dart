@@ -122,10 +122,8 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<Fix>> todayTrack(String trackerId) => db.history(
-    trackerId,
-    DateTime.now().subtract(const Duration(hours: 24)),
-  );
+  Future<List<Fix>> todayTrack(String trackerId) =>
+      db.history(trackerId, DateTime.now().subtract(const Duration(hours: 24)));
 
   // --------------------------------------------------------------- positions
 
@@ -258,9 +256,8 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _purge() => db.purgeBefore(
-    DateTime.now().subtract(Duration(days: retentionDays)),
-  );
+  Future<void> _purge() =>
+      db.purgeBefore(DateTime.now().subtract(Duration(days: retentionDays)));
 
   /// Code difficile à deviner : il identifie l'appareil auprès du serveur.
   static String newPhoneIdentifier() => 'topp-${_randomCode(16)}';

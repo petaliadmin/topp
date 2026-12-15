@@ -22,8 +22,7 @@ class DecodedFrame {
   /// Nul si le protocole ne porte pas de somme de contrôle vérifiée ici.
   final bool? checksumOk;
 
-  bool get hasPosition =>
-      lat != null && lng != null && Fix.isValid(lat!, lng!);
+  bool get hasPosition => lat != null && lng != null && Fix.isValid(lat!, lng!);
 }
 
 const _knotsToKmh = 1.852;

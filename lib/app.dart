@@ -81,8 +81,8 @@ class _HomeShellState extends State<HomeShell> {
           onDestinationSelected: _select,
           destinations: [
             const NavigationDestination(
-              icon: Icon(Icons.place_outlined),
-              selectedIcon: Icon(Icons.place),
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore),
               label: 'Suivre',
             ),
             NavigationDestination(
@@ -91,23 +91,43 @@ class _HomeShellState extends State<HomeShell> {
                 isLabelVisible: store.unseenAlerts > 0,
                 child: const Icon(Icons.notifications_outlined),
               ),
+              selectedIcon: Badge.count(
+                count: store.unseenAlerts,
+                isLabelVisible: store.unseenAlerts > 0,
+                child: const Icon(Icons.notifications),
+              ),
               label: 'Alertes',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.add_circle_outline),
-              label: 'Ajouter',
-            ),
+            const NavigationDestination(icon: _AddIcon(), label: 'Ajouter'),
             const NavigationDestination(
               icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'Services',
             ),
             const NavigationDestination(
               icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings),
               label: 'Réglages',
             ),
           ],
         ),
       );
     },
+  );
+}
+
+/// Bouton central jaune, l'action principale de l'application.
+class _AddIcon extends StatelessWidget {
+  const _AddIcon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 48,
+    height: 30,
+    decoration: BoxDecoration(
+      color: ToppColors.sun,
+      borderRadius: BorderRadius.circular(15),
+    ),
+    child: const Icon(Icons.add_rounded, color: ToppColors.ink, size: 24),
   );
 }

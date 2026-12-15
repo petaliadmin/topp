@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="topp_blue">#1F5EFF</color>
+    <!-- Mêmes couleurs que ToppColors dans lib/core/theme.dart. -->
+    <color name="topp_sun">#FFC72C</color>
+    <color name="topp_ink">#101216</color>
 </resources>

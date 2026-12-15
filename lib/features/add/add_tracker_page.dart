@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -118,16 +120,13 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
     },
     child: Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: Text(
-          const [
-            'Que suivre ?',
-            'Quel appareil ?',
-            'Relier l’appareil',
-          ][_step],
+          const ['Que suivre ?', 'Quel appareil ?', 'Relier l’appareil'][_step],
         ),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(value: (_step + 1) / (_lastStep + 1)),
+          preferredSize: const Size.fromHeight(30),
+          child: _StepBar(step: _step, count: _lastStep + 1),
         ),
       ),
       body: ListView(
@@ -152,22 +151,26 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
   );
 
   List<Widget> _buildTypeStep() => [
-    Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (final type in TrackerType.values)
-          ChoiceChip(
-            avatar: Icon(type.icon),
-            label: Text(type.label),
-            padding: const EdgeInsets.all(12),
-            selected: _type == type,
-            showCheckmark: false,
-            onSelected: (_) => setState(() => _type = type),
-          ),
-      ],
+    LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        final width = (constraints.maxWidth - gap * 3) / 4;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final type in TrackerType.values)
+              _TypeTile(
+                type: type,
+                width: width,
+                selected: _type == type,
+                onTap: () => setState(() => _type = type),
+              ),
+          ],
+        );
+      },
     ),
-    const SizedBox(height: 22),
+    const SizedBox(height: 24),
     TextField(
       controller: _name,
       maxLength: 30,
@@ -195,37 +198,62 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
     return [
       for (final protocol in LinkProtocol.values)
         if (protocol != LinkProtocol.phone || !hasPhone)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _ChoiceCard(
+              title: protocol.label,
+              subtitle: protocol.hint,
+              selected: _protocol == protocol,
+              onTap: () => setState(() {
+                _protocol = protocol;
+                if (_decoded?.protocol != protocol) _decoded = null;
+              }),
             ),
-            selected: _protocol == protocol,
-            selectedTileColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
-            title: Text(protocol.label),
-            subtitle: Text(protocol.hint),
-            trailing: _protocol == protocol
-                ? const Icon(Icons.check_circle)
-                : null,
-            onTap: () => setState(() {
-              _protocol = protocol;
-              if (_decoded?.protocol != protocol) _decoded = null;
-            }),
           ),
-      const SectionTitle('Vous ne connaissez pas le modèle ?'),
-      TextField(
-        controller: _frame,
-        minLines: 2,
-        maxLines: 4,
-        autocorrect: false,
-        decoration: const InputDecoration(
-          hintText: 'Collez un message envoyé par l’appareil',
+      const SizedBox(height: 14),
+      SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.auto_awesome, color: ToppColors.blue),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Vous ne connaissez pas le modèle ?',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Collez un message de l’appareil : Topp le reconnaît.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _frame,
+              minLines: 2,
+              maxLines: 4,
+              autocorrect: false,
+              decoration: InputDecoration(
+                hintText: '*HQ,9170123456,V1,…',
+                fillColor: Theme.of(context).colorScheme.surface,
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _recognize,
+              child: const Text('Reconnaître'),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 10),
-      FilledButton(onPressed: _recognize, child: const Text('Reconnaître')),
       const SizedBox(height: 12),
       if (_frameUnknown)
         Text(
@@ -245,7 +273,25 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
       if (decoded.checksumOk == false)
         'Message abîmé : la position est à vérifier.',
     ];
-    return SoftCard(child: Text(lines.join('\n')));
+    return OutlinedCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            decoded.checksumOk == false
+                ? Icons.warning_amber_rounded
+                : Icons.check_circle,
+            color: decoded.checksumOk == false
+                ? Theme.of(context).colorScheme.warning
+                : Theme.of(context).colorScheme.online,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(lines.join('\n'), style: const TextStyle(height: 1.4)),
+          ),
+        ],
+      ),
+    );
   }
 
   List<Widget> _buildLinkStep() {
@@ -322,30 +368,47 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
         ),
       ),
       const SectionTitle('SMS à envoyer dans l’ordre'),
-      for (final message in messages)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            message,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Copier',
-                icon: const Icon(Icons.copy),
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: message)),
-              ),
-              IconButton(
-                tooltip: 'Ouvrir dans les SMS',
-                icon: const Icon(Icons.sms_outlined),
-                onPressed: _sim.text.trim().isEmpty
-                    ? null
-                    : () => openSms(context, _sim.text.trim(), message),
-              ),
-            ],
+      for (final (i, message) in messages.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedCard(
+            padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: ToppColors.sun,
+                  foregroundColor: ToppColors.ink,
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copier',
+                  icon: const Icon(Icons.copy),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: message)),
+                ),
+                IconButton(
+                  tooltip: 'Ouvrir dans les SMS',
+                  icon: const Icon(Icons.sms_outlined),
+                  onPressed: _sim.text.trim().isEmpty
+                      ? null
+                      : () => openSms(context, _sim.text.trim(), message),
+                ),
+              ],
+            ),
           ),
         ),
       const Text(
@@ -353,5 +416,172 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
         'la notice, puis changez ce mot de passe.',
       ),
     ];
+  }
+}
+
+/// Barre d'étapes en segments, comme une réservation Airbnb.
+class _StepBar extends StatelessWidget {
+  const _StepBar({required this.step, required this.count});
+
+  final int step;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      child: Row(
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                height: 5,
+                decoration: BoxDecoration(
+                  color: i <= step ? scheme.onSurface : scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 12),
+          Text(
+            '${step + 1}/$count',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Catégorie en tuile, à la manière des catégories d'Airbnb.
+class _TypeTile extends StatelessWidget {
+  const _TypeTile({
+    required this.type,
+    required this.width,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final TrackerType type;
+  final double width;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? scheme.onSurface : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(ToppRadius.control),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: width,
+            height: min(width * 0.95, 96),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  type.icon,
+                  size: 28,
+                  color: selected ? scheme.surface : scheme.onSurface,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  type.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? scheme.surface : scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ToppRadius.card),
+          side: BorderSide(
+            color: selected ? scheme.onSurface : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: selected ? scheme.onSurface : scheme.outlineVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
