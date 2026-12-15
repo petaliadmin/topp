@@ -1,0 +1,21 @@
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+# Secrets et signature : ne jamais les versionner
+*.jks
+*.keystore
+key.properties
+.env
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/gradlew
+android/gradlew.bat
+android/gradle/wrapper/gradle-wrapper.jar
+android/app/src/main/java/io/flutter/plugins/

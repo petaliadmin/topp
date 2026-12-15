@@ -1,0 +1,110 @@
+import 'protocol.dart';
+
+/// Ce que l'on suit. Les textes wolof doivent être relus par un locuteur natif.
+enum TrackerType {
+  moto('Moto', 'Moto bi'),
+  car('Voiture', 'Oto bi'),
+  truck('Camion', 'Kamioŋ bi'),
+  cattle('Troupeau', 'Nag yi', plural: true),
+  boat('Pirogue', 'Gaal gi'),
+  parcel('Colis', 'Kolis bi'),
+  tractor('Tracteur', 'Traktër bi'),
+  person('Personne', 'Nit ki');
+
+  const TrackerType(this.label, this.wolof, {this.plural = false});
+
+  final String label;
+  final String wolof;
+  final bool plural;
+}
+
+/// Zone circulaire dont la sortie déclenche une alerte.
+class GeoFence {
+  const GeoFence({
+    required this.lat,
+    required this.lng,
+    required this.radiusKm,
+  });
+
+  final double lat;
+  final double lng;
+  final double radiusKm;
+}
+
+class Tracker {
+  const Tracker({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.protocol,
+    required this.identifier,
+    this.isThisPhone = false,
+    this.fence,
+  });
+
+  final String id;
+  final String name;
+  final TrackerType type;
+  final LinkProtocol protocol;
+
+  /// IMEI, numéro de série ou code : c'est l'identifiant envoyé au serveur.
+  final String identifier;
+
+  /// Vrai si ce téléphone enregistre lui-même la position.
+  final bool isThisPhone;
+  final GeoFence? fence;
+
+  Tracker withFence(GeoFence? value) => Tracker(
+    id: id,
+    name: name,
+    type: type,
+    protocol: protocol,
+    identifier: identifier,
+    isThisPhone: isThisPhone,
+    fence: value,
+  );
+}
+
+/// Position horodatée. [time] est toujours en UTC.
+class Fix {
+  Fix({
+    required this.lat,
+    required this.lng,
+    required DateTime time,
+    this.speedKmh = 0,
+    this.heading = 0,
+    this.accuracyM,
+    this.battery,
+  }) : time = time.toUtc();
+
+  final double lat;
+  final double lng;
+  final DateTime time;
+  final double speedKmh;
+  final double heading;
+  final double? accuracyM;
+  final int? battery;
+
+  static bool isValid(double lat, double lng) =>
+      lat.isFinite &&
+      lng.isFinite &&
+      lat.abs() <= 90 &&
+      lng.abs() <= 180 &&
+      !(lat == 0 && lng == 0);
+}
+
+enum AlertKind { leftZone, sos }
+
+class TrackerAlert {
+  const TrackerAlert({
+    required this.trackerId,
+    required this.kind,
+    required this.time,
+    required this.place,
+  });
+
+  final String trackerId;
+  final AlertKind kind;
+  final DateTime time;
+  final String place;
+}

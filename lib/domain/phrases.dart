@@ -1,0 +1,40 @@
+import 'place.dart';
+import 'tracker.dart';
+
+enum VoiceLanguage { wolof, french }
+
+/// Phrase dite à voix haute, dans les deux langues.
+class Phrase {
+  const Phrase({required this.wolof, required this.french});
+
+  final String wolof;
+  final String french;
+
+  String inLanguage(VoiceLanguage language) =>
+      language == VoiceLanguage.wolof ? wolof : french;
+}
+
+/// Textes wolof provisoires : à faire relire et enregistrer par un locuteur
+/// natif avant toute mise en service.
+Phrase alertPhrase(Tracker tracker, AlertKind kind) => switch (kind) {
+  AlertKind.leftZone => Phrase(
+    wolof:
+        '${tracker.type.wolof} génn ${tracker.type.plural ? 'nañu' : 'na'} ci zone bi.',
+    french: '${tracker.name} est sorti de la zone.',
+  ),
+  AlertKind.sos => Phrase(
+    wolof: 'Dimbali ma! ${tracker.type.wolof}.',
+    french: 'Appel au secours : ${tracker.name}.',
+  ),
+};
+
+Phrase positionPhrase(Tracker tracker, NearbyPlace near) {
+  final verb = tracker.type.plural ? 'ñu ngi' : 'mu ngi';
+  final where = near.distanceKm < 5
+      ? 'ci wetu ${near.place.shortName}'
+      : 'ci diggante ${near.distanceKm.round()} km ak ${near.place.shortName}';
+  return Phrase(
+    wolof: '${tracker.type.wolof} $verb $where.',
+    french: '${tracker.name} est ${near.description}.',
+  );
+}
