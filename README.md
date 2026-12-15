@@ -14,6 +14,7 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 - Ajout d'un boîtier en collant un de ses messages : GT06, H02, Coban et OsmAnd sont décodés, Teltonika et JT/T 808 sont reconnus.
 - SMS de configuration prêts à envoyer au boîtier.
 - Alerte vocale à la sortie d'une zone, partage WhatsApp, SOS par SMS, calcul de tontine.
+- Onglet **Services** : SOS dépannage (remorquage, carburant, crevaison, batterie, mécanicien), demande de prix d'un traceur, demande d'installation, tontine GPS. Chaque demande part par WhatsApp avec la position du véhicule ; la personne lit le message avant de l'envoyer.
 
 > Testé automatiquement et sur l'émulateur Android 16. Pas encore essayé sur un vrai téléphone : suivre [docs/tests-manuels.md](docs/tests-manuels.md). Captures des écrans : branche `captures`.
 
@@ -26,6 +27,16 @@ flutter run
 ```
 
 Flutter 3.41.9 est la version utilisée par la CI. Chaque envoi sur `main` produit aussi un APK : onglet **Actions**, dernière exécution, fichier `topp-apk`.
+
+### Numéro du service client
+
+Les demandes de l'onglet Services vont au numéro donné à la compilation :
+
+```bash
+flutter build apk --dart-define=TOPP_SERVICE_PHONE=+221XXXXXXXXX
+```
+
+Sans numéro, WhatsApp demande à qui envoyer, et les boutons SMS et Appeler sont cachés. Aucun prix n'est affiché dans l'application : il dépend des fournisseurs.
 
 ## Organisation
 

@@ -148,6 +148,13 @@ void main() {
           '${i + 4}_${tab == 'Réglages' ? 'reglages' : tab.toLowerCase()}',
         );
       }
+      await tester.tap(find.text('Services').last);
+      await tester.pump();
+      await tester.tap(find.text('Crevaison'));
+      await tester.pump();
+      await shot('5b_depannage');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Ajouter'));
       await tester.pump();
       await shot('7_ajouter');

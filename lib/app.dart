@@ -102,7 +102,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
             AlertsPage(store: store),
             const SizedBox.shrink(),
-            const ServicesPage(),
+            ServicesPage(store: store),
             AccountPage(store: store),
           ],
         ),
