@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import '../domain/tracker.dart';
 import 'app_database.dart';
 import 'traccar_client.dart';
@@ -68,10 +70,12 @@ class SyncService {
       _failures = 0;
       _report(client, SyncState.upToDate);
     } on ServerException catch (e) {
+      debugPrint('Synchronisation refusée par le serveur : $e');
       _failures++;
       _report(client, e.isAuthError ? SyncState.badToken : SyncState.offline);
-    } on Exception {
+    } on Exception catch (e) {
       // Coupure, délai dépassé ou réponse illisible : on réessaiera.
+      debugPrint('Synchronisation impossible : $e');
       _failures++;
       _report(client, SyncState.offline);
     } finally {

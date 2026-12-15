@@ -1,0 +1,12 @@
+# Essai sur un ordinateur, sans nom de domaine ni HTTPS :
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+# L'émulateur Android joint alors Traccar par http://10.0.2.2:8082.
+services:
+  traccar:
+    environment:
+      WEB_URL: http://localhost:8082
+    ports:
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:5055:5055"
+  caddy:
+    profiles: ["https"]
