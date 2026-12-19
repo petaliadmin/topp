@@ -2,7 +2,26 @@
 
 Suivi GPS universel pensé pour le Sénégal. « Topp » veut dire « suivre » en wolof.
 
-Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et n'importe quel boîtier GPS grâce à un serveur [Traccar](https://www.traccar.org).
+Trois parties :
+
+| Partie | Dossier | Rôle |
+|---|---|---|
+| Application | `lib/` | Flutter, Android. Suit le téléphone, garde les positions hors ligne. |
+| API | `backend/` | NestJS. Reçoit les positions, applique les règles métier. |
+| Base | `supabase/` | PostgreSQL + PostGIS, comptes par téléphone, Row Level Security. |
+
+Les boîtiers GPS passeront par [Traccar](https://www.traccar.org) (lot 2).
+
+```mermaid
+flowchart LR
+  app[Application Flutter] -- lecture en direct, RLS --> sb[(Supabase)]
+  app -- connexion SMS --> sb
+  app -- positions, jeton Supabase --> api[API NestJS]
+  boitier[Boîtiers GPS] --> traccar[Traccar] -. lot 2 .-> api
+  api -- écriture --> sb
+```
+
+**Règle de sécurité :** l'application lit directement dans Supabase, protégée par RLS, mais n'y écrit jamais. Toute écriture passe par l'API, qui vérifie les droits.
 
 ## Ce qui marche
 
@@ -16,7 +35,43 @@ Application Android en Flutter. Elle suit ce téléphone sans aucun serveur, et 
 
 > Première version : compilée et testée automatiquement, pas encore essayée sur un vrai téléphone. Captures des écrans : branche `captures`.
 
-## Démarrer
+## Base de données
+
+Schéma dans `supabase/migrations`, tests d'accès dans `supabase/tests/database`.
+
+- Positions partitionnées par mois dans le schéma `private`, non exposé.
+- `last_positions` : la dernière position de chaque traceur, suivie en temps réel.
+- Une position renvoyée après une coupure est ignorée : la clé est (traceur, heure).
+
+```bash
+supabase start        # Docker requis
+supabase test db      # 24 tests : chacun ne voit que ses données
+```
+
+En local, le numéro fictif `+221770000001` reçoit toujours le code `123456`, sans SMS.
+
+## API
+
+```bash
+cd backend
+cp .env.example .env
+npm ci
+npm run start:dev     # documentation sur http://localhost:3000/docs
+npm test              # tests unitaires
+npm run test:e2e      # parcours complets, base Supabase locale démarrée
+```
+
+| Route | Rôle |
+|---|---|
+| `GET /health` | État de l'API et de la base |
+| `GET /trackers` | Mes traceurs, avec leur dernière position |
+| `POST /trackers` | Ajoute un traceur ; l'identifiant d'un téléphone est créé par le serveur |
+| `DELETE /trackers/:id` | Retire un traceur (propriétaire seulement) |
+| `POST /trackers/:id/positions` | Lot de 500 positions au plus, sans doublon |
+
+Les jetons sont vérifiés avec les clés publiques du projet Supabase. Limite de 120 requêtes par minute et par compte.
+
+## Application
 
 ```bash
 flutter pub get
