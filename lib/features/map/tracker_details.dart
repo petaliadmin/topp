@@ -60,7 +60,7 @@ class TrackerDetails extends StatelessWidget {
             Text(
               tracker.fence == null
                   ? 'Aucune zone d’alerte.'
-                  : 'Zone d’alerte de ${tracker.fence!.radiusKm.round()} km, '
+                  : 'Zone d’alerte de ${formatRadius(tracker.fence!.radiusKm)}, '
                         'placée par son propriétaire.',
             ),
         ],
@@ -392,33 +392,37 @@ class _FenceEditorState extends State<_FenceEditor> {
   @override
   Widget build(BuildContext context) {
     final fence = widget.tracker.fence;
-    final radius = _dragging ?? fence?.radiusKm ?? 5.0;
+    final radius = _dragging ?? fence?.radiusKm ?? defaultFenceKm;
+    final step = nearestFenceStep(radius);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('M’alerter s’il sort d’une zone'),
+          subtitle: const Text(
+            'La zone est un cercle autour de sa position actuelle.',
+          ),
           value: fence != null,
-          onChanged: (on) => _save(on ? 5 : null),
+          onChanged: (on) => _save(on ? defaultFenceKm : null),
         ),
         if (fence != null) ...[
-          Text('Rayon de la zone : ${radius.round()} km'),
+          Text('Rayon de la zone : ${formatRadius(radius)}'),
           Slider(
-            min: 1,
-            max: 60,
-            divisions: 59,
-            label: '${radius.round()} km',
-            value: radius.clamp(1.0, 60.0),
-            onChanged: (v) => setState(() => _dragging = v),
+            max: (fenceStepsKm.length - 1).toDouble(),
+            divisions: fenceStepsKm.length - 1,
+            label: formatRadius(fenceStepsKm[step]),
+            value: step.toDouble(),
+            onChanged: (v) =>
+                setState(() => _dragging = fenceStepsKm[v.round()]),
             onChangeEnd: (v) async {
-              await _save(v.roundToDouble());
+              await _save(fenceStepsKm[v.round()]);
               if (mounted) setState(() => _dragging = null);
             },
           ),
           TextButton.icon(
             icon: const Icon(Icons.my_location),
-            label: const Text('Centrer sur sa position'),
+            label: const Text('Recentrer sur sa position actuelle'),
             onPressed: () => _save(fence.radiusKm, recenter: true),
           ),
         ],
@@ -426,6 +430,23 @@ class _FenceEditorState extends State<_FenceEditor> {
     );
   }
 }
+
+/// Rayons proposés : de la maison ou du champ (100 m) à la région (60 km).
+const fenceStepsKm = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 60.0];
+const defaultFenceKm = 1.0;
+
+int nearestFenceStep(double km) {
+  var best = 0;
+  for (var i = 1; i < fenceStepsKm.length; i++) {
+    if ((fenceStepsKm[i] - km).abs() < (fenceStepsKm[best] - km).abs()) {
+      best = i;
+    }
+  }
+  return best;
+}
+
+String formatRadius(double km) =>
+    km < 1 ? '${(km * 1000).round()} m' : '${km.round()} km';
 
 /// Heure de retour prévue : passé ce délai hors de sa zone, tous ceux qui
 /// suivent le traceur sont prévenus, même si le téléphone est hors réseau.
