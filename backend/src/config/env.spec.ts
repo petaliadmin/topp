@@ -11,6 +11,8 @@ describe('loadEnv', () => {
     expect(env.supabaseUrl).toBe('https://abcd.supabase.co');
     expect(env.port).toBe(3000);
     expect(env.jwtSecret).toBeUndefined();
+    expect(env.dbPoolMax).toBe(10);
+    expect(loadEnv({ ...base, VERCEL: '1' }).dbPoolMax).toBe(3);
   });
 
   it('liste toutes les erreurs d’un coup', () => {

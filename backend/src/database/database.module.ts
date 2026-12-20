@@ -13,7 +13,7 @@ export class Database implements OnModuleDestroy {
   constructor(@Inject(ENV) env: Env) {
     this.pool = new Pool({
       connectionString: env.databaseUrl,
-      max: 10,
+      max: env.dbPoolMax,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
       // Une requête bloquée ne doit pas immobiliser l'API.

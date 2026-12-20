@@ -10,6 +10,8 @@ export interface Env {
   readonly jwtSecret?: string;
   readonly trustProxy: boolean;
   readonly docsEnabled: boolean;
+  /** Connexions ouvertes par instance de l'API. */
+  readonly dbPoolMax: number;
 }
 
 /** Lit et valide la configuration une fois, au démarrage. */
@@ -38,6 +40,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (isProduction && supabaseUrl.startsWith('http://')) {
     errors.push('SUPABASE_URL doit être en https en production');
   }
+  // Sur Vercel, chaque instance garde peu de connexions : elles sont
+  // nombreuses et passent par le pooler de Supabase.
+  const dbPoolMax = Number(source.DB_POOL_MAX ?? (source.VERCEL ? 3 : 10));
+  if (!Number.isInteger(dbPoolMax) || dbPoolMax < 1 || dbPoolMax > 50) {
+    errors.push('DB_POOL_MAX doit être un entier entre 1 et 50');
+  }
   if (errors.length > 0) {
     throw new Error(`Configuration invalide :\n- ${errors.join('\n- ')}`);
   }
@@ -50,5 +58,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtSecret,
     trustProxy: source.TRUST_PROXY === 'true',
     docsEnabled: source.DOCS_ENABLED !== 'false',
+    dbPoolMax,
   };
 }
