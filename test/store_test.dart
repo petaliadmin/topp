@@ -9,6 +9,10 @@ import 'package:topp/domain/tracker.dart';
 import 'fakes.dart';
 
 void main() {
+  // La voix passe par un canal de la plateforme : sans moteur, elle échoue
+  // proprement, comme sur un téléphone sans voix installée.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late AppDatabase db;
   late FakeApiServer server;
   late FakeAuth auth;
