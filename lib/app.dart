@@ -79,7 +79,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             AlertsPage(store: store),
             const SizedBox.shrink(),
-            const ServicesPage(),
+            ServicesPage(store: store),
             AccountPage(store: store),
           ],
         ),

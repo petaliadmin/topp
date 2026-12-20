@@ -25,6 +25,7 @@ class SyncService {
     required this.onRemote,
     required this.onGone,
     required this.onState,
+    this.onAlerts,
   });
 
   final AppDatabase db;
@@ -32,6 +33,9 @@ class SyncService {
   final Future<void> Function(List<RemoteTracker> trackers) onRemote;
   final Future<void> Function(String trackerId) onGone;
   final void Function(SyncState state) onState;
+
+  /// Alertes calculées par le serveur, les plus récentes d'abord.
+  final Future<void> Function(List<RemoteAlert> alerts)? onAlerts;
 
   /// Taille maximale d'un lot acceptée par l'API.
   static const batchSize = 500;
@@ -83,6 +87,8 @@ class SyncService {
         }
       }
       await onRemote(await api.listTrackers());
+      final onAlerts = this.onAlerts;
+      if (onAlerts != null) await onAlerts(await api.alerts());
       if (pushFailure != null) throw pushFailure;
       _failures = 0;
       _report(SyncState.upToDate);

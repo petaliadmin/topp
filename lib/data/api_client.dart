@@ -41,6 +41,35 @@ class BatchResult {
   final int rejected;
 }
 
+/// Alerte calculée par le serveur : sortie de zone, SOS, retour manqué.
+class RemoteAlert {
+  const RemoteAlert({
+    required this.id,
+    required this.trackerId,
+    required this.kind,
+    required this.time,
+    this.lat,
+    this.lng,
+  });
+
+  final int id;
+  final String trackerId;
+  final AlertKind kind;
+  final DateTime time;
+  final double? lat;
+  final double? lng;
+}
+
+/// Lien de suivi en direct. [url] n'est connu qu'à la création : le
+/// serveur ne garde que l'empreinte du jeton.
+class ShareLink {
+  const ShareLink({required this.id, required this.expiresAt, this.url});
+
+  final String id;
+  final DateTime expiresAt;
+  final String? url;
+}
+
 /// Jeton de session Supabase. `refresh` en demande un neuf.
 typedef TokenProvider = Future<String?> Function({bool refresh});
 
@@ -120,6 +149,70 @@ class ToppApi {
     final map = body as Map<String, dynamic>;
     int read(String key) => (map[key] as num?)?.toInt() ?? 0;
     return BatchResult(read('accepted'), read('duplicates'), read('rejected'));
+  }
+
+  /// Place la zone d'alerte, ou la retire si [fence] est nul.
+  Future<void> setGeofence(String trackerId, GeoFence? fence) async {
+    if (fence == null) {
+      await _send('DELETE', '/trackers/$trackerId/geofence');
+      return;
+    }
+    await _send(
+      'PUT',
+      '/trackers/$trackerId/geofence',
+      body: {
+        'lat': fence.lat,
+        'lng': fence.lng,
+        'radiusM': (fence.radiusKm * 1000).round(),
+      },
+    );
+  }
+
+  Future<void> setReturn(String trackerId, DateTime? returnBy) => _send(
+    'PUT',
+    '/trackers/$trackerId/return',
+    body: {'returnBy': returnBy?.toUtc().toIso8601String()},
+  );
+
+  Future<void> sos(String trackerId) =>
+      _send('POST', '/trackers/$trackerId/sos', body: const {});
+
+  Future<List<RemoteAlert>> alerts({int limit = 50}) async {
+    final body = await _send('GET', '/alerts', query: {'limit': '$limit'});
+    return [
+      for (final item in body as List<dynamic>)
+        ?_parseAlert(item),
+    ];
+  }
+
+  Future<ShareLink> createShareLink(String trackerId, Duration duration) async {
+    final body = await _send(
+      'POST',
+      '/trackers/$trackerId/share-links',
+      body: {'durationMinutes': duration.inMinutes},
+    );
+    final link = _parseLink(body);
+    if (link?.url == null) {
+      throw const ApiException(500, 'Réponse du serveur illisible.');
+    }
+    return link!;
+  }
+
+  Future<List<ShareLink>> shareLinks(String trackerId) async {
+    final body = await _send('GET', '/trackers/$trackerId/share-links');
+    return [
+      for (final item in body as List<dynamic>)
+        ?_parseLink(item),
+    ];
+  }
+
+  /// Un lien déjà arrêté ou expiré n'est pas une erreur.
+  Future<void> revokeShareLink(String linkId) async {
+    try {
+      await _send('DELETE', '/share-links/$linkId');
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+    }
   }
 
   Future<List<Fix>> history(String trackerId, DateTime since) async {
@@ -208,7 +301,7 @@ class ToppApi {
     return switch (status) {
       401 => 'Session expirée : reconnectez-vous.',
       403 => 'Action non autorisée.',
-      404 => 'Traceur introuvable.',
+      404 => 'Introuvable : il a peut-être été supprimé.',
       429 => 'Trop de demandes : patientez une minute.',
       _ => 'Le serveur ne répond pas correctement. Réessayez plus tard.',
     };
@@ -227,6 +320,7 @@ class ToppApi {
       final linkProtocol = LinkProtocol.values.asNameMap()[protocol];
       // Un type ajouté plus tard au serveur ne doit pas casser l'application.
       if (trackerType == null || linkProtocol == null) return null;
+      final map = item as Map<String, dynamic>;
       return RemoteTracker(
         Tracker(
           id: id,
@@ -235,8 +329,73 @@ class ToppApi {
           protocol: linkProtocol,
           identifier: identifier,
           isOwner: role == 'owner',
+          fence: _parseFence(map['geofence']),
+          returnBy: switch (map['returnBy']) {
+            final String value => DateTime.tryParse(value)?.toUtc(),
+            _ => null,
+          },
         ),
-        _parseFix((item as Map<String, dynamic>)['lastPosition']),
+        _parseFix(map['lastPosition']),
+      );
+    }
+    return null;
+  }
+
+  static GeoFence? _parseFence(Object? item) {
+    if (item case {
+      'lat': final num lat,
+      'lng': final num lng,
+      'radiusM': final num radius,
+    } when radius > 0) {
+      return GeoFence(
+        lat: lat.toDouble(),
+        lng: lng.toDouble(),
+        radiusKm: radius / 1000,
+      );
+    }
+    return null;
+  }
+
+  static const _alertKinds = {
+    'left_zone': AlertKind.leftZone,
+    'sos': AlertKind.sos,
+    'not_returned': AlertKind.notReturned,
+  };
+
+  static RemoteAlert? _parseAlert(Object? item) {
+    if (item case {
+      'id': final num id,
+      'trackerId': final String trackerId,
+      'kind': final String kind,
+      'occurredAt': final String occurredAt,
+    }) {
+      final alertKind = _alertKinds[kind];
+      final time = DateTime.tryParse(occurredAt);
+      if (alertKind == null || time == null) return null;
+      final map = item as Map<String, dynamic>;
+      final lat = (map['lat'] as num?)?.toDouble();
+      final lng = (map['lng'] as num?)?.toDouble();
+      final placed = lat != null && lng != null && Fix.isValid(lat, lng);
+      return RemoteAlert(
+        id: id.toInt(),
+        trackerId: trackerId,
+        kind: alertKind,
+        time: time.toUtc(),
+        lat: placed ? lat : null,
+        lng: placed ? lng : null,
+      );
+    }
+    return null;
+  }
+
+  static ShareLink? _parseLink(Object? item) {
+    if (item case {'id': final String id, 'expiresAt': final String expires}) {
+      final expiresAt = DateTime.tryParse(expires);
+      if (expiresAt == null) return null;
+      return ShareLink(
+        id: id,
+        expiresAt: expiresAt.toUtc(),
+        url: (item as Map<String, dynamic>)['url'] as String?,
       );
     }
     return null;

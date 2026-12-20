@@ -19,7 +19,7 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
         onUpgrade: _upgrade,
@@ -38,7 +38,8 @@ class AppDatabase {
         identifier TEXT NOT NULL UNIQUE,
         is_this_phone INTEGER NOT NULL DEFAULT 0,
         is_owner INTEGER NOT NULL DEFAULT 1,
-        fence_lat REAL, fence_lng REAL, fence_km REAL
+        fence_lat REAL, fence_lng REAL, fence_km REAL,
+        return_by INTEGER
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
     await db.execute('''
@@ -56,18 +57,31 @@ class AppDatabase {
       CREATE TABLE alerts(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tracker_id TEXT NOT NULL REFERENCES trackers(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL, time INTEGER NOT NULL, place TEXT NOT NULL
+        kind TEXT NOT NULL, time INTEGER NOT NULL, place TEXT NOT NULL,
+        server_id INTEGER
       )''');
+    await _alertIndex(db);
     await db.execute(
       'CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
     );
   }
+
+  /// Une alerte du serveur n'est gardée qu'une fois.
+  static Future<void> _alertIndex(Database db) => db.execute(
+    'CREATE UNIQUE INDEX alerts_server_id ON alerts(server_id)'
+    ' WHERE server_id IS NOT NULL',
+  );
 
   static Future<void> _upgrade(Database db, int from, int to) async {
     if (from < 2) {
       await db.execute(
         'ALTER TABLE trackers ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 1',
       );
+    }
+    if (from < 3) {
+      await db.execute('ALTER TABLE trackers ADD COLUMN return_by INTEGER');
+      await db.execute('ALTER TABLE alerts ADD COLUMN server_id INTEGER');
+      await _alertIndex(db);
     }
   }
 
@@ -82,14 +96,17 @@ class AppDatabase {
 
   Future<void> insertTracker(Tracker t) => _db.insert('trackers', _toRow(t));
 
-  /// Met à jour un traceur reçu du serveur sans toucher à ce qui reste
-  /// propre à ce téléphone : sa zone et le fait que ce soit lui.
+  /// Met à jour un traceur reçu du serveur, qui fait foi pour sa zone et
+  /// son heure de retour, sans toucher au fait que ce soit ce téléphone.
   Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
-    'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner)'
-    ' VALUES(?, ?, ?, ?, ?, ?)'
+    'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner,'
+    ' fence_lat, fence_lng, fence_km, return_by)'
+    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
     ' type = excluded.type, protocol = excluded.protocol,'
-    ' identifier = excluded.identifier, is_owner = excluded.is_owner',
+    ' identifier = excluded.identifier, is_owner = excluded.is_owner,'
+    ' fence_lat = excluded.fence_lat, fence_lng = excluded.fence_lng,'
+    ' fence_km = excluded.fence_km, return_by = excluded.return_by',
     [
       t.id,
       t.name,
@@ -97,7 +114,18 @@ class AppDatabase {
       t.protocol.name,
       t.identifier,
       if (t.isOwner) 1 else 0,
+      t.fence?.lat,
+      t.fence?.lng,
+      t.fence?.radiusKm,
+      t.returnBy?.millisecondsSinceEpoch,
     ],
+  );
+
+  Future<void> saveReturnBy(String trackerId, DateTime? value) => _db.update(
+    'trackers',
+    {'return_by': value?.millisecondsSinceEpoch},
+    where: 'id = ?',
+    whereArgs: [trackerId],
   );
 
   /// Remplace l'identifiant local d'un traceur par celui donné par le
@@ -228,12 +256,26 @@ class AppDatabase {
 
   // ----------------------------------------------------------------- alertes
 
-  Future<void> insertAlert(TrackerAlert a) => _db.insert('alerts', {
-    'tracker_id': a.trackerId,
-    'kind': a.kind.name,
-    'time': a.time.millisecondsSinceEpoch,
-    'place': a.place,
-  });
+  /// Faux si l'alerte du serveur était déjà connue.
+  Future<bool> insertAlert(TrackerAlert a) async {
+    final id = await _db.insert('alerts', {
+      'tracker_id': a.trackerId,
+      'kind': a.kind.name,
+      'time': a.time.millisecondsSinceEpoch,
+      'place': a.place,
+      'server_id': a.serverId,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    return id > 0;
+  }
+
+  Future<Set<int>> serverAlertIds() async => {
+    for (final r in await _db.query(
+      'alerts',
+      columns: ['server_id'],
+      where: 'server_id IS NOT NULL',
+    ))
+      r['server_id']! as int,
+  };
 
   Future<List<TrackerAlert>> alerts({int limit = 100}) async {
     final rows = await _db.query('alerts', orderBy: 'time DESC', limit: limit);
@@ -244,6 +286,7 @@ class AppDatabase {
           kind: AlertKind.values.byName(r['kind']! as String),
           time: _time(r['time']),
           place: r['place']! as String,
+          serverId: r['server_id'] as int?,
         ),
     ];
   }
@@ -275,6 +318,7 @@ class AppDatabase {
     'is_this_phone': t.isThisPhone ? 1 : 0,
     'is_owner': t.isOwner ? 1 : 0,
     ..._fenceToRow(t.fence),
+    'return_by': t.returnBy?.millisecondsSinceEpoch,
   };
 
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
@@ -293,6 +337,7 @@ class AppDatabase {
       identifier: r['identifier']! as String,
       isThisPhone: r['is_this_phone'] == 1,
       isOwner: r['is_owner'] != 0,
+      returnBy: r['return_by'] == null ? null : _time(r['return_by']),
       fence: km == null
           ? null
           : GeoFence(
