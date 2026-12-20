@@ -12,6 +12,8 @@ export interface Env {
   readonly docsEnabled: boolean;
   /** Connexions ouvertes par instance de l'API. */
   readonly dbPoolMax: number;
+  /** Adresse publique de l'API, pour les liens de suivi. */
+  readonly publicUrl?: string;
 }
 
 /** Lit et valide la configuration une fois, au démarrage. */
@@ -59,5 +61,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     trustProxy: source.TRUST_PROXY === 'true',
     docsEnabled: source.DOCS_ENABLED !== 'false',
     dbPoolMax,
+    publicUrl: source.PUBLIC_URL?.trim().replace(/\/+$/, '') || undefined,
   };
 }

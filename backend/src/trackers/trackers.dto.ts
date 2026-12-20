@@ -43,6 +43,14 @@ export class LastPositionDto {
   @ApiPropertyOptional({ nullable: true }) battery!: number | null;
 }
 
+export class GeofenceDto {
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() radiusM!: number;
+  @ApiProperty({ description: 'Hors de la zone à la dernière position' })
+  isOutside!: boolean;
+}
+
 export class TrackerDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
@@ -52,4 +60,8 @@ export class TrackerDto {
   @ApiProperty({ enum: ['owner', 'viewer'] }) role!: 'owner' | 'viewer';
   @ApiPropertyOptional({ type: LastPositionDto, nullable: true })
   lastPosition!: LastPositionDto | null;
+  @ApiPropertyOptional({ type: GeofenceDto, nullable: true })
+  geofence!: GeofenceDto | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Heure de retour prévue' })
+  returnBy!: string | null;
 }

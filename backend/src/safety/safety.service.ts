@@ -1,0 +1,109 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Database } from '../database/database.module';
+import { GeofenceDto } from '../trackers/trackers.dto';
+import { TrackersService } from '../trackers/trackers.service';
+import { AlertDto, GeofenceInputDto } from './safety.dto';
+
+/** Une heure de retour se prévoit au plus 7 jours à l'avance. */
+export const MAX_RETURN_MS = 7 * 24 * 3600_000;
+
+const POINT =
+  'extensions.st_setsrid(extensions.st_makepoint($2::float8, $3::float8), 4326)::extensions.geography';
+
+/**
+ * Zones, heures de retour, SOS et alertes. Les alertes de zone et de
+ * non-retour sont créées par la base elle-même (voir la migration).
+ */
+@Injectable()
+export class SafetyService {
+  constructor(
+    private readonly db: Database,
+    private readonly trackers: TrackersService,
+  ) {}
+
+  async setGeofence(userId: string, trackerId: string, input: GeofenceInputDto): Promise<GeofenceDto> {
+    await this.trackers.assertOwner(userId, trackerId);
+    // L'état de départ suit la dernière position connue : placer une zone
+    // ne déclenche pas d'alerte à lui seul.
+    const rows = await this.db.query<{ is_outside: boolean }>(
+      `insert into public.geofences (tracker_id, center, radius_m, is_active, is_outside)
+       values ($1, ${POINT}, $4::int, true,
+               coalesce((select not extensions.st_dwithin(${POINT}, lp.location, $4)
+                         from public.last_positions lp where lp.tracker_id = $1), false))
+       on conflict (tracker_id) do update
+         set center = excluded.center, radius_m = excluded.radius_m,
+             is_active = true, is_outside = excluded.is_outside
+       returning is_outside`,
+      [trackerId, input.lng, input.lat, input.radiusM],
+    );
+    return { lat: input.lat, lng: input.lng, radiusM: input.radiusM, isOutside: rows[0]!.is_outside };
+  }
+
+  async removeGeofence(userId: string, trackerId: string): Promise<void> {
+    await this.trackers.assertOwner(userId, trackerId);
+    await this.db.query('delete from public.geofences where tracker_id = $1', [trackerId]);
+  }
+
+  async setReturn(userId: string, trackerId: string, returnBy: string | null, now = new Date()): Promise<void> {
+    await this.trackers.assertOwner(userId, trackerId);
+    if (returnBy !== null) {
+      const time = new Date(returnBy).getTime();
+      if (time <= now.getTime() || time > now.getTime() + MAX_RETURN_MS) {
+        throw new BadRequestException('L’heure de retour doit être dans les 7 prochains jours.');
+      }
+    }
+    await this.db.query(
+      'update public.trackers set return_by = $2, return_alerted = false where id = $1',
+      [trackerId, returnBy],
+    );
+  }
+
+  /** Tout membre peut lancer un SOS : les autres membres le voient. */
+  async sos(userId: string, trackerId: string): Promise<{ id: number }> {
+    await this.trackers.roleOf(userId, trackerId);
+    const rows = await this.db.query<{ id: string }>(
+      `insert into public.alerts (tracker_id, kind, location, details)
+       select $1, 'sos', lp.location, jsonb_build_object('by', $2::uuid)
+       from (select 1) one
+       left join public.last_positions lp on lp.tracker_id = $1
+       returning id`,
+      [trackerId, userId],
+    );
+    return { id: Number(rows[0]!.id) };
+  }
+
+  async alerts(userId: string, limit = 50): Promise<AlertDto[]> {
+    const rows = await this.db.query<{
+      id: string;
+      tracker_id: string;
+      kind: AlertDto['kind'];
+      occurred_at: Date;
+      lat: number | null;
+      lng: number | null;
+    }>(
+      `select a.id, a.tracker_id, a.kind, a.occurred_at,
+              extensions.st_y(a.location::extensions.geometry) as lat,
+              extensions.st_x(a.location::extensions.geometry) as lng
+       from public.alerts a
+       join public.tracker_members m on m.tracker_id = a.tracker_id and m.user_id = $1
+       order by a.occurred_at desc, a.id desc
+       limit $2`,
+      [userId, limit],
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      trackerId: r.tracker_id,
+      kind: r.kind,
+      occurredAt: r.occurred_at.toISOString(),
+      lat: r.lat,
+      lng: r.lng,
+    }));
+  }
+
+  /** Utilisé par les tests : la base le fait toutes les 5 minutes. */
+  async checkReturns(): Promise<number> {
+    const rows = await this.db.query<{ n: number }>('select private.check_returns() as n');
+    return rows[0]?.n ?? 0;
+  }
+}
+
