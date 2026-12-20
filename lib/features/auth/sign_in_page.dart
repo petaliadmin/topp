@@ -94,7 +94,9 @@ class _SignInPageState extends State<SignInPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           children: [
-            Container(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
               width: 64,
               height: 64,
               decoration: BoxDecoration(
@@ -102,6 +104,7 @@ class _SignInPageState extends State<SignInPage> {
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Icon(Icons.place, size: 36, color: scheme.onPrimary),
+            ),
             ),
             const SizedBox(height: 28),
             Text(
