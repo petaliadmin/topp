@@ -149,7 +149,8 @@ class AppStore extends ChangeNotifier {
   Future<void> _applyRemote(List<RemoteTracker> remote) async {
     // Un traceur adopté a des positions en attente : on relance tout de
     // suite un envoi plutôt que d'attendre le prochain tour.
-    if (await _adoptLocalTrackers()) unawaited(_sync?.syncNow());
+    final adopted = await _adoptLocalTrackers();
+    if (adopted.isNotEmpty) unawaited(_sync?.syncNow());
     final local = {for (final t in await db.trackers()) t.id: t};
     final thisPhoneId = (await db.settings())['this_phone'];
     for (final item in remote) {
@@ -157,8 +158,12 @@ class AppStore extends ChangeNotifier {
       local.remove(item.tracker.id);
     }
     // Supprimés ailleurs ou partage retiré. Les traceurs encore locaux
-    // (création hors ligne) attendent leur adoption.
-    for (final gone in local.values.where((t) => isServerId(t.id))) {
+    // attendent leur adoption ; ceux tout juste adoptés sont absents de la
+    // liste, lue avant leur création.
+    final goneTrackers = local.values.where(
+      (t) => isServerId(t.id) && !adopted.contains(t.id),
+    );
+    for (final gone in goneTrackers) {
       if (gone.id == thisPhoneId) await _recorder.stop();
       await db.deleteTracker(gone.id);
     }
@@ -174,10 +179,10 @@ class AppStore extends ChangeNotifier {
 
   /// Les traceurs créés avant la connexion sont envoyés au serveur. Un
   /// échec laisse le traceur local, et on réessaiera à la prochaine
-  /// synchronisation. Renvoie vrai si au moins un traceur a été adopté.
-  Future<bool> _adoptLocalTrackers() async {
+  /// synchronisation. Renvoie les nouveaux identifiants des traceurs adoptés.
+  Future<Set<String>> _adoptLocalTrackers() async {
     final api = backend!.api;
-    var adopted = false;
+    final adopted = <String>{};
     for (final t in await db.trackers()) {
       if (isServerId(t.id)) continue;
       try {
@@ -198,7 +203,7 @@ class AppStore extends ChangeNotifier {
         if (t.isThisPhone) {
           await db.saveSetting('this_phone', created.tracker.id);
         }
-        adopted = true;
+        adopted.add(created.tracker.id);
       } on ApiException catch (e) {
         if (e.isOffline || e.isUnauthorized) rethrow;
         debugPrint('Traceur ${t.id} non adopté : ${e.message}');

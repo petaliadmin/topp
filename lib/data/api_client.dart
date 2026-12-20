@@ -60,7 +60,7 @@ class ToppApi {
     final body = await _send('GET', '/trackers');
     return [
       for (final item in body as List<dynamic>)
-        if (_parseTracker(item) case final tracker?) tracker,
+        ?_parseTracker(item),
     ];
   }
 
@@ -78,7 +78,7 @@ class ToppApi {
         'name': name,
         'type': type.name,
         'protocol': protocol.name,
-        if (protocol != LinkProtocol.phone) 'identifier': identifier,
+        if (protocol != LinkProtocol.phone) 'identifier': ?identifier,
         if (type == TrackerType.person) 'consent': consent,
       },
     );
@@ -130,7 +130,7 @@ class ToppApi {
     );
     return [
       for (final item in body as List<dynamic>)
-        if (_parseFix(item) case final fix?) fix,
+        ?_parseFix(item),
     ];
   }
 
