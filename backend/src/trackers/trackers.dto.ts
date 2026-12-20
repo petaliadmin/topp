@@ -1,0 +1,55 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { PROTOCOLS, Protocol, TRACKER_TYPES, TrackerType } from './identifiers';
+
+export class CreateTrackerDto {
+  @ApiProperty({ example: 'Jakarta de Modou' })
+  @IsString()
+  @Length(1, 60)
+  @Matches(/\S/, { message: 'le nom ne peut pas être vide' })
+  name!: string;
+
+  @ApiProperty({ enum: TRACKER_TYPES })
+  @IsIn(TRACKER_TYPES)
+  type!: TrackerType;
+
+  @ApiProperty({ enum: PROTOCOLS })
+  @IsIn(PROTOCOLS)
+  protocol!: Protocol;
+
+  @ApiPropertyOptional({
+    description: 'IMEI ou numéro du boîtier. Absent pour un téléphone : le serveur le crée.',
+    example: '490154203237518',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(4, 32)
+  identifier?: string;
+
+  @ApiPropertyOptional({
+    description: 'Obligatoire pour suivre une personne : elle a donné son accord.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  consent?: boolean;
+}
+
+export class LastPositionDto {
+  @ApiProperty() recordedAt!: string;
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() speedKmh!: number;
+  @ApiProperty() heading!: number;
+  @ApiPropertyOptional({ nullable: true }) battery!: number | null;
+}
+
+export class TrackerDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: TRACKER_TYPES }) type!: TrackerType;
+  @ApiProperty({ enum: PROTOCOLS }) protocol!: Protocol;
+  @ApiProperty() identifier!: string;
+  @ApiProperty({ enum: ['owner', 'viewer'] }) role!: 'owner' | 'viewer';
+  @ApiPropertyOptional({ type: LastPositionDto, nullable: true })
+  lastPosition!: LastPositionDto | null;
+}

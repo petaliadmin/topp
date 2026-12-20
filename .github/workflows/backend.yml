@@ -1,0 +1,58 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'supabase/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', 'supabase/**', '.github/workflows/backend.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supabase-et-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Démarrer Supabase en local (migrations comprises)
+        working-directory: .
+        run: >
+          supabase start
+          -x storage-api,imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Contrôle du schéma
+        working-directory: .
+        run: supabase db lint --level error
+      - name: Tests d'accès (pgTAP)
+        working-directory: .
+        run: supabase test db
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Tests unitaires
+        run: npm test
+      - name: Tests de bout en bout
+        run: npm run test:e2e
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      - name: Image Docker
+        run: docker build -t topp-api .
