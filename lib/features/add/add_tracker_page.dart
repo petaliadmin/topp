@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/launch.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/api_client.dart';
 import '../../data/app_store.dart';
 import '../../domain/frame_decoder.dart';
 import '../../domain/protocol.dart';
@@ -64,23 +65,36 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
       setState(() => _step++);
       return;
     }
-    setState(() => _saving = true);
     final protocol = _protocol!;
     final identifier = protocol == LinkProtocol.phone
-        ? AppStore.newPhoneIdentifier()
+        ? null
         : _identifier.text.trim();
     if (_store.trackers.any((t) => t.identifier == identifier)) {
-      setState(() => _saving = false);
       showMessage(context, 'Cet appareil est déjà suivi.');
       return;
     }
+    setState(() => _saving = true);
     final name = _name.text.trim();
-    final tracker = await _store.addTracker(
-      name: name.isEmpty ? _type.label : name,
-      type: _type,
-      protocol: protocol,
-      identifier: identifier,
-    );
+    final Tracker tracker;
+    try {
+      tracker = await _store.addTracker(
+        name: name.isEmpty ? _type.label : name,
+        type: _type,
+        protocol: protocol,
+        identifier: identifier,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showMessage(
+        context,
+        e.isOffline
+            ? 'Il faut internet pour ajouter un traceur. Réessayez une fois '
+                  'connecté.'
+            : e.message,
+      );
+      return;
+    }
     final decoded = _decoded;
     if (decoded != null && decoded.hasPosition) {
       await _store.record(
@@ -282,14 +296,15 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
   }
 
   List<Widget> _buildServerSetup(LinkProtocol protocol) {
-    final host = _store.server?.host;
+    final host = _store.gpsServerHost;
     if (host == null) {
       return const [
         SizedBox(height: 16),
         SoftCard(
           child: Text(
-            'Connectez d’abord un serveur dans Réglages pour recevoir ce '
-            'boîtier. Vous pouvez déjà l’enregistrer.',
+            'La réception des boîtiers arrive avec le serveur GPS. Vous '
+            'pouvez déjà enregistrer celui-ci : il apparaîtra sur la carte '
+            'dès que le serveur sera en service.',
           ),
         ),
       ];

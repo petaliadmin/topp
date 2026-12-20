@@ -51,7 +51,13 @@ jobs:
           git -c user.name=topp-ci -c user.email=ci@users.noreply.github.com commit -qm "Captures de ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
       - name: Compiler l'APK
-        run: flutter build apk --release --split-per-abi
+        # Sans ces variables du dépôt, l'APK fonctionne en mode local.
+        run: >
+          flutter build apk --release --split-per-abi
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          --dart-define=API_URL=${{ vars.API_URL }}
+          --dart-define=GPS_SERVER_HOST=${{ vars.GPS_SERVER_HOST }}
       - uses: actions/upload-artifact@v4
         with:
           name: topp-apk

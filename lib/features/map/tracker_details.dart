@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../core/launch.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/api_client.dart';
 import '../../data/app_store.dart';
 import '../../data/gps_recorder.dart';
 import '../../domain/geo.dart';
@@ -57,7 +58,10 @@ class TrackerDetails extends StatelessWidget {
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
         const SizedBox(height: 8),
-        TextButton(
+        if (!tracker.isOwner)
+          const Text('Ce traceur est partagé avec vous en lecture seule.')
+        else
+          TextButton(
           style: TextButton.styleFrom(
             foregroundColor: Theme.of(context).colorScheme.error,
           ),
@@ -178,11 +182,19 @@ class TrackerDetails extends StatelessWidget {
     final confirmed = await _confirm(
       context,
       title: 'Retirer ${tracker.name} ?',
-      body: 'Ses trajets seront effacés de ce téléphone.',
+      body: store.isLocalOnly
+          ? 'Ses trajets seront effacés de ce téléphone.'
+          : 'Ses trajets seront effacés, pour vous et pour les personnes '
+                'qui le suivent.',
       action: 'Retirer',
     );
-    if (!confirmed) return;
-    await store.removeTracker(tracker);
+    if (!confirmed || !context.mounted) return;
+    try {
+      await store.removeTracker(tracker);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+      return;
+    }
     onRemoved();
   }
 

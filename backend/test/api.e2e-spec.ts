@@ -157,6 +157,15 @@ describe('API Topp', () => {
       expect(mine.lastPosition.speedKmh).toBe(38);
     });
 
+    it('renvoie le trajet dans l’ordre, au membre seulement', async () => {
+      const points = (await (await as(awa)).get(`/trackers/${phoneId}/positions`).expect(200))
+        .body as { lat: number; speedKmh: number }[];
+      expect(points.map((p) => p.speedKmh)).toEqual([42, 38]);
+      expect(points[0]!.lat).toBeCloseTo(14.791, 6);
+      await (await as(awa)).get(`/trackers/${phoneId}/positions?since=hier`).expect(400);
+      await (await as(bara)).get(`/trackers/${phoneId}/positions`).expect(404);
+    });
+
     it('refuse les positions invalides ou trop nombreuses', async () => {
       const a = await as(awa);
       const url = `/trackers/${phoneId}/positions`;

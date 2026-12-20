@@ -19,9 +19,10 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
+        onUpgrade: _upgrade,
       ),
     );
     return AppDatabase._(db);
@@ -36,6 +37,7 @@ class AppDatabase {
         protocol TEXT NOT NULL,
         identifier TEXT NOT NULL UNIQUE,
         is_this_phone INTEGER NOT NULL DEFAULT 0,
+        is_owner INTEGER NOT NULL DEFAULT 1,
         fence_lat REAL, fence_lng REAL, fence_km REAL
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
@@ -61,6 +63,14 @@ class AppDatabase {
     );
   }
 
+  static Future<void> _upgrade(Database db, int from, int to) async {
+    if (from < 2) {
+      await db.execute(
+        'ALTER TABLE trackers ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+  }
+
   Future<void> close() => _db.close();
 
   // ---------------------------------------------------------------- traceurs
@@ -70,14 +80,53 @@ class AppDatabase {
     return rows.map(_trackerFromRow).toList();
   }
 
-  Future<void> insertTracker(Tracker t) => _db.insert('trackers', {
-    'id': t.id,
-    'name': t.name,
-    'type': t.type.name,
-    'protocol': t.protocol.name,
-    'identifier': t.identifier,
-    'is_this_phone': t.isThisPhone ? 1 : 0,
-    ..._fenceToRow(t.fence),
+  Future<void> insertTracker(Tracker t) => _db.insert('trackers', _toRow(t));
+
+  /// Met à jour un traceur reçu du serveur sans toucher à ce qui reste
+  /// propre à ce téléphone : sa zone et le fait que ce soit lui.
+  Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
+    'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner)'
+    ' VALUES(?, ?, ?, ?, ?, ?)'
+    ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
+    ' type = excluded.type, protocol = excluded.protocol,'
+    ' identifier = excluded.identifier, is_owner = excluded.is_owner',
+    [
+      t.id,
+      t.name,
+      t.type.name,
+      t.protocol.name,
+      t.identifier,
+      if (t.isOwner) 1 else 0,
+    ],
+  );
+
+  /// Remplace l'identifiant local d'un traceur par celui donné par le
+  /// serveur, en gardant ses positions et ses alertes.
+  Future<void> replaceTrackerId(String oldId, Tracker updated) =>
+      _db.transaction((txn) async {
+        // L'identifiant d'appareil est unique : on libère l'ancien d'abord.
+        await txn.update(
+          'trackers',
+          {'identifier': '$oldId#ancien'},
+          where: 'id = ?',
+          whereArgs: [oldId],
+        );
+        await txn.insert('trackers', _toRow(updated));
+        for (final table in ['fixes', 'alerts']) {
+          await txn.update(
+            table,
+            {'tracker_id': updated.id},
+            where: 'tracker_id = ?',
+            whereArgs: [oldId],
+          );
+        }
+        await txn.delete('trackers', where: 'id = ?', whereArgs: [oldId]);
+      });
+
+  /// Efface tout ce qui appartient au compte, à la déconnexion.
+  Future<void> clearAccountData() => _db.transaction((txn) async {
+    await txn.delete('trackers');
+    await txn.delete('settings', where: 'key = ?', whereArgs: ['this_phone']);
   });
 
   Future<void> saveFence(String trackerId, GeoFence? fence) => _db.update(
@@ -157,12 +206,18 @@ class AppDatabase {
       ) ??
       0;
 
-  Future<void> markSynced(String trackerId, DateTime time) => _db.update(
-    'fixes',
-    {'synced': 1},
-    where: 'tracker_id = ? AND time = ?',
-    whereArgs: [trackerId, time.millisecondsSinceEpoch],
-  );
+  Future<void> markSynced(String trackerId, Iterable<DateTime> times) async {
+    final batch = _db.batch();
+    for (final time in times) {
+      batch.update(
+        'fixes',
+        {'synced': 1},
+        where: 'tracker_id = ? AND time = ?',
+        whereArgs: [trackerId, time.millisecondsSinceEpoch],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
 
   /// Applique la durée de conservation choisie par l'utilisateur.
   Future<int> purgeBefore(DateTime limit) => _db.delete(
@@ -211,6 +266,17 @@ class AppDatabase {
   static DateTime _time(Object? millis) =>
       DateTime.fromMillisecondsSinceEpoch(millis! as int, isUtc: true);
 
+  static Map<String, Object?> _toRow(Tracker t) => {
+    'id': t.id,
+    'name': t.name,
+    'type': t.type.name,
+    'protocol': t.protocol.name,
+    'identifier': t.identifier,
+    'is_this_phone': t.isThisPhone ? 1 : 0,
+    'is_owner': t.isOwner ? 1 : 0,
+    ..._fenceToRow(t.fence),
+  };
+
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
     'fence_lat': f?.lat,
     'fence_lng': f?.lng,
@@ -226,6 +292,7 @@ class AppDatabase {
       protocol: LinkProtocol.values.byName(r['protocol']! as String),
       identifier: r['identifier']! as String,
       isThisPhone: r['is_this_phone'] == 1,
+      isOwner: r['is_owner'] != 0,
       fence: km == null
           ? null
           : GeoFence(
