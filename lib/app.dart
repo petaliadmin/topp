@@ -5,6 +5,7 @@ import 'data/app_store.dart';
 import 'features/account/account_page.dart';
 import 'features/add/add_tracker_page.dart';
 import 'features/alerts/alerts_page.dart';
+import 'features/auth/sign_in_page.dart';
 import 'features/map/map_page.dart';
 import 'features/services/services_page.dart';
 
@@ -19,7 +20,13 @@ class ToppApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: toppTheme(Brightness.light),
     darkTheme: toppTheme(Brightness.dark),
-    home: HomeShell(store: store),
+    // Sans session, l'écran de connexion ; dès qu'elle arrive, l'accueil.
+    home: ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => store.needsSignIn
+          ? SignInPage(store: store)
+          : HomeShell(store: store),
+    ),
   );
 }
 

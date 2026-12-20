@@ -2,108 +2,126 @@ import 'dart:async';
 import 'dart:math';
 
 import '../domain/tracker.dart';
+import 'api_client.dart';
 import 'app_database.dart';
-import 'traccar_client.dart';
 
-enum SyncState { notConfigured, upToDate, offline, badToken }
+enum SyncState { localOnly, syncing, upToDate, offline, signedOut }
 
-/// Envoie les positions gardées puis récupère celles des autres traceurs.
+final _serverId = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+);
+
+/// Vrai pour un traceur connu du serveur ; faux pour un traceur créé hors
+/// compte, qui n'existe encore que sur ce téléphone.
+bool isServerId(String id) => _serverId.hasMatch(id);
+
+/// Envoie les positions de ce téléphone puis récupère l'état des traceurs.
 ///
 /// Sans réseau, l'attente double à chaque échec pour ménager la batterie.
 class SyncService {
-  SyncService({required this.db, required this.onFix, required this.onState});
+  SyncService({
+    required this.db,
+    required this.api,
+    required this.onRemote,
+    required this.onGone,
+    required this.onState,
+  });
 
   final AppDatabase db;
-  final Future<void> Function(Tracker tracker, Fix fix) onFix;
+  final ToppApi api;
+  final Future<void> Function(List<RemoteTracker> trackers) onRemote;
+  final Future<void> Function(String trackerId) onGone;
   final void Function(SyncState state) onState;
 
+  /// Taille maximale d'un lot acceptée par l'API.
+  static const batchSize = 500;
   static const _normalDelay = Duration(seconds: 30);
   static const _maxDelay = Duration(minutes: 10);
 
-  TraccarClient? _client;
   Timer? _timer;
   int _failures = 0;
   bool _running = false;
-  bool _disposed = false;
+  bool _again = false;
+  bool _active = false;
 
   static Duration delayAfter(int failures) {
     final seconds = _normalDelay.inSeconds * pow(2, min(failures, 10));
     return Duration(seconds: min(seconds.toInt(), _maxDelay.inSeconds));
   }
 
-  void configure(TraccarClient? client) {
-    _client?.close();
-    _client = client;
+  void start() {
+    _active = true;
     _failures = 0;
+    unawaited(syncNow());
+  }
+
+  void stop() {
+    _active = false;
     _timer?.cancel();
-    if (client == null) {
-      onState(SyncState.notConfigured);
-    } else {
-      unawaited(syncNow());
-    }
   }
 
   Future<void> syncNow() async {
-    final client = _client;
-    if (client == null || _running || _disposed) return;
+    if (!_active) return;
+    if (_running) {
+      _again = true;
+      return;
+    }
     _running = true;
     _timer?.cancel();
+    onState(SyncState.syncing);
     try {
+      // Un envoi refusé ne doit pas empêcher de voir les autres traceurs.
+      ApiException? pushFailure;
       final trackers = await db.trackers();
-      // On déclare et on lit avant d'envoyer : Traccar refuse les positions
-      // d'un appareil inconnu, et un envoi en échec ne doit pas empêcher de
-      // voir les autres traceurs.
-      final remote = await client.latestFixes();
       for (final tracker in trackers) {
-        if (!remote.containsKey(tracker.identifier)) {
-          await client.registerDevice(tracker);
-        } else if (remote[tracker.identifier] case final fix?
-            when !tracker.isThisPhone) {
-          await onFix(tracker, fix);
+        if (!tracker.isThisPhone || !isServerId(tracker.id)) continue;
+        try {
+          await _push(tracker);
+        } on ApiException catch (e) {
+          if (e.isOffline || e.isUnauthorized) rethrow;
+          pushFailure = e;
         }
       }
-      for (final tracker in trackers.where((t) => t.isThisPhone)) {
-        await _push(client, tracker);
-      }
+      await onRemote(await api.listTrackers());
+      if (pushFailure != null) throw pushFailure;
       _failures = 0;
-      _report(client, SyncState.upToDate);
-    } on ServerException catch (e) {
+      _report(SyncState.upToDate);
+    } on ApiException catch (e) {
       _failures++;
-      _report(client, e.isAuthError ? SyncState.badToken : SyncState.offline);
+      _report(e.isUnauthorized ? SyncState.signedOut : SyncState.offline);
     } on Exception {
-      // Coupure, délai dépassé ou réponse illisible : on réessaiera.
       _failures++;
-      _report(client, SyncState.offline);
+      _report(SyncState.offline);
     } finally {
       _running = false;
-      if (!_disposed && _client != null) {
-        final changed = !identical(client, _client);
-        _timer = Timer(
-          changed ? Duration.zero : delayAfter(_failures),
-          () => unawaited(syncNow()),
-        );
+      if (_active) {
+        final delay = _again ? Duration.zero : delayAfter(_failures);
+        _again = false;
+        _timer = Timer(delay, () => unawaited(syncNow()));
       }
     }
   }
 
-  void _report(TraccarClient client, SyncState state) {
-    if (!_disposed && identical(client, _client)) onState(state);
+  void _report(SyncState state) {
+    if (_active) onState(state);
   }
 
-  Future<void> _push(TraccarClient client, Tracker tracker) async {
+  Future<void> _push(Tracker tracker) async {
     while (true) {
-      final batch = await db.pendingFixes(tracker.id);
+      final batch = await db.pendingFixes(tracker.id, limit: batchSize);
       if (batch.isEmpty) return;
-      for (final fix in batch) {
-        await client.sendFix(tracker.identifier, fix);
-        await db.markSynced(tracker.id, fix.time);
+      try {
+        await api.sendPositions(tracker.id, batch);
+      } on ApiException catch (e) {
+        if (!e.isGone) rethrow;
+        await onGone(tracker.id);
+        return;
       }
+      // Acceptées, déjà reçues ou refusées comme absurdes : aucune n'est
+      // à renvoyer.
+      await db.markSynced(tracker.id, batch.map((f) => f.time));
     }
   }
 
-  void dispose() {
-    _disposed = true;
-    _timer?.cancel();
-    _client?.close();
-  }
+  void dispose() => stop();
 }

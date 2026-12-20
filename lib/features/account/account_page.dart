@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../data/sync_service.dart';
-import '../../data/traccar_client.dart';
+import '../../domain/phone_number.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({required this.store, super.key});
@@ -16,40 +16,43 @@ class AccountPage extends StatefulWidget {
 
 class _AccountPageState extends State<AccountPage> {
   late final _contact = TextEditingController(text: _store.trustedContact);
-  late final _api = TextEditingController(text: '${_store.server?.apiUrl ?? ''}');
-  late final _ingest = TextEditingController(
-    text: '${_store.server?.ingestUrl ?? ''}',
-  );
-  final _token = TextEditingController();
-  final _form = GlobalKey<FormState>();
 
   AppStore get _store => widget.store;
 
   @override
   void dispose() {
-    for (final c in [_contact, _api, _ingest, _token]) {
-      c.dispose();
-    }
+    _contact.dispose();
     super.dispose();
   }
 
-  Future<void> _connect() async {
-    if (!_form.currentState!.validate()) return;
-    await _store.saveServer(
-      ServerConfig(
-        apiUrl: ServerConfig.parseUrl(_api.text)!,
-        ingestUrl: ServerConfig.parseUrl(_ingest.text)!,
-        token: _token.text.trim(),
+  Future<void> _confirmSignOut() async {
+    final waiting = _store.pending;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Se déconnecter ?'),
+        content: Text(
+          waiting == 0
+              ? 'Vos traceurs restent sur votre compte. Ils seront effacés de '
+                    'ce téléphone.'
+              : '$waiting positions n’ont pas encore été envoyées : elles '
+                    'seront perdues. Reconnectez-vous à internet d’abord si '
+                    'possible.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Se déconnecter'),
+          ),
+        ],
       ),
     );
-    _token.clear();
-    if (mounted) showMessage(context, 'Serveur enregistré, connexion en cours.');
+    if (confirmed ?? false) await _store.signOut();
   }
-
-  static String? _validateUrl(String? value) =>
-      ServerConfig.parseUrl(value ?? '') == null
-      ? 'Adresse complète en https://'
-      : null;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -57,6 +60,8 @@ class _AccountPageState extends State<AccountPage> {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
       children: [
+        const SectionTitle('Compte'),
+        _buildAccount(),
         const SectionTitle('Contact de confiance'),
         TextField(
           controller: _contact,
@@ -86,73 +91,62 @@ class _AccountPageState extends State<AccountPage> {
           'Suivre une personne demande toujours son accord. Suivre les '
           'véhicules de ses employés demande une déclaration à la CDP.',
         ),
-        const SectionTitle('Serveur Traccar'),
-        _buildServerStatus(),
-        const SizedBox(height: 14),
-        _buildServerForm(),
-      ],
-    ),
-  );
-
-  Widget _buildServerStatus() {
-    final waiting = _store.pending;
-    final text = switch (_store.syncState) {
-      SyncState.notConfigured =>
-        'Non connecté. Le suivi de ce téléphone marche sans serveur ; il en '
-            'faut un pour les boîtiers GPS.',
-      SyncState.upToDate => 'Connecté et à jour.',
-      SyncState.offline => 'Serveur injoignable, nouvel essai automatique.',
-      SyncState.badToken => 'Jeton refusé par le serveur.',
-    };
-    return SoftCard(
-      child: Text(waiting == 0 ? text : '$text\n$waiting positions gardées.'),
-    );
-  }
-
-  Widget _buildServerForm() => Form(
-    key: _form,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextFormField(
-          controller: _api,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Adresse du serveur'),
-          validator: _validateUrl,
-        ),
-        const SizedBox(height: 10),
-        TextFormField(
-          controller: _ingest,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'Adresse de réception des positions',
-          ),
-          validator: _validateUrl,
-        ),
-        const SizedBox(height: 10),
-        TextFormField(
-          controller: _token,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(labelText: 'Jeton d’accès'),
-          validator: (v) => (v ?? '').trim().isEmpty
-              ? 'Créez un jeton dans les préférences de Traccar'
-              : null,
-        ),
-        const SizedBox(height: 14),
-        FilledButton(onPressed: _connect, child: const Text('Connecter')),
-        if (_store.server != null) ...[
+        if (!_store.isLocalOnly) ...[
+          const SizedBox(height: 28),
           TextButton(
-            onPressed: _store.syncNow,
-            child: const Text('Synchroniser maintenant'),
-          ),
-          TextButton(
-            onPressed: _store.disconnectServer,
-            child: const Text('Déconnecter'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: _confirmSignOut,
+            child: const Text('Se déconnecter'),
           ),
         ],
       ],
     ),
   );
+
+  Widget _buildAccount() {
+    if (_store.isLocalOnly) {
+      return const SoftCard(
+        child: Text(
+          'Cette version fonctionne sans compte : vos traceurs et vos trajets '
+          'restent sur ce téléphone.',
+        ),
+      );
+    }
+    final phone = _store.accountPhone;
+    final waiting = _store.pending;
+    final status = switch (_store.syncState) {
+      SyncState.syncing => 'Synchronisation…',
+      SyncState.upToDate => 'À jour.',
+      SyncState.offline => 'Hors ligne : nouvel essai automatique.',
+      SyncState.signedOut => 'Session expirée : reconnectez-vous.',
+      SyncState.localOnly => 'Mode local.',
+    };
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            phone == null ? 'Connecté' : formatSenegalMobile(phone),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            waiting == 0
+                ? status
+                : '$status\n$waiting positions attendent le réseau.',
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            icon: const Icon(Icons.sync),
+            label: const Text('Synchroniser maintenant'),
+            onPressed: _store.syncState == SyncState.syncing
+                ? null
+                : _store.syncNow,
+          ),
+        ],
+      ),
+    );
+  }
 }

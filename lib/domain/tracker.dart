@@ -39,6 +39,7 @@ class Tracker {
     required this.protocol,
     required this.identifier,
     this.isThisPhone = false,
+    this.isOwner = true,
     this.fence,
   });
 
@@ -52,16 +53,27 @@ class Tracker {
 
   /// Vrai si ce téléphone enregistre lui-même la position.
   final bool isThisPhone;
+
+  /// Faux pour un traceur partagé avec moi en lecture seule.
+  final bool isOwner;
   final GeoFence? fence;
 
-  Tracker withFence(GeoFence? value) => Tracker(
-    id: id,
+  Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
+
+  /// [fence] est une fonction pour pouvoir remettre la zone à `null`.
+  Tracker copyWith({
+    String? id,
+    bool? isThisPhone,
+    GeoFence? Function()? fence,
+  }) => Tracker(
+    id: id ?? this.id,
     name: name,
     type: type,
     protocol: protocol,
     identifier: identifier,
-    isThisPhone: isThisPhone,
-    fence: value,
+    isThisPhone: isThisPhone ?? this.isThisPhone,
+    isOwner: isOwner,
+    fence: fence == null ? this.fence : fence(),
   );
 }
 

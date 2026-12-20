@@ -1,0 +1,164 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:topp/data/api_client.dart';
+import 'package:topp/data/app_database.dart';
+import 'package:topp/data/backend.dart';
+import 'package:topp/domain/tracker.dart';
+
+Future<AppDatabase> memoryDatabase() {
+  sqfliteFfiInit();
+  return AppDatabase.open(
+    factory: databaseFactoryFfiNoIsolate,
+    path: inMemoryDatabasePath,
+  );
+}
+
+Fix fixAt(int minute, {double speed = 40}) => Fix(
+  lat: 14.7 + minute / 1000,
+  lng: -17,
+  time: DateTime.utc(2026, 12, 20, 10).add(Duration(minutes: minute)),
+  speedKmh: speed,
+);
+
+/// Faux serveur Topp : se comporte comme l'API NestJS, en mémoire.
+class FakeApiServer {
+  final Map<String, Map<String, dynamic>> trackers = {};
+  final Map<String, Set<String>> positions = {};
+  final List<http.Request> requests = [];
+  bool offline = false;
+
+  /// Statut imposé pour les envois de positions (500, 404…).
+  int? positionsStatus;
+  int _next = 1;
+
+  String addRemote({
+    required String name,
+    String type = 'truck',
+    String protocol = 'gt06',
+    String role = 'owner',
+    Map<String, dynamic>? lastPosition,
+  }) {
+    final id = '00000000-0000-4000-8000-${'${_next++}'.padLeft(12, '0')}';
+    trackers[id] = {
+      'id': id,
+      'name': name,
+      'type': type,
+      'protocol': protocol,
+      'identifier': 'appareil-$_next',
+      'role': role,
+      'lastPosition': lastPosition,
+    };
+    return id;
+  }
+
+  late final http.Client client = MockClient((request) async {
+    requests.add(request);
+    if (offline) throw http.ClientException('pas de réseau');
+    final path = request.url.path;
+    final parts = path.split('/').where((p) => p.isNotEmpty).toList();
+    if (path == '/trackers' && request.method == 'GET') {
+      return _json(trackers.values.toList());
+    }
+    if (path == '/trackers' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final identifier = body['identifier'] as String?;
+      if (identifier != null &&
+          trackers.values.any((t) => t['identifier'] == identifier)) {
+        return _json({'message': 'Cet appareil est déjà suivi.'}, 409);
+      }
+      final id = addRemote(
+        name: body['name'] as String,
+        type: body['type'] as String,
+        protocol: body['protocol'] as String,
+      );
+      trackers[id]!['identifier'] = identifier ?? 'topp-serveur-$_next';
+      return _json(trackers[id], 201);
+    }
+    if (parts.length == 2 && request.method == 'DELETE') {
+      return trackers.remove(parts[1]) == null
+          ? _json({'message': 'Traceur introuvable'}, 404)
+          : http.Response('', 204);
+    }
+    if (parts.length == 3 && request.method == 'POST') {
+      if (positionsStatus case final status?) return _json({}, status);
+      if (!trackers.containsKey(parts[1])) return _json({}, 404);
+      final batch = (jsonDecode(request.body) as Map)['positions'] as List;
+      final seen = positions.putIfAbsent(parts[1], () => {});
+      var accepted = 0;
+      for (final p in batch) {
+        if (seen.add((p as Map)['recordedAt'] as String)) accepted++;
+      }
+      return _json({
+        'accepted': accepted,
+        'duplicates': batch.length - accepted,
+        'rejected': 0,
+      });
+    }
+    return _json({'message': 'Route inconnue'}, 404);
+  });
+
+  ToppApi api() => ToppApi(
+    Uri.parse('https://api.test'),
+    ({bool refresh = false}) async => 'jeton',
+    client: client,
+  );
+
+  static http.Response _json(Object? body, [int status = 200]) =>
+      http.Response.bytes(
+        utf8.encode(jsonEncode(body)),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
+}
+
+class FakeAuth implements AuthGateway {
+  final _changes = StreamController<bool>.broadcast();
+  bool signedIn = false;
+  final List<String> codesSentTo = [];
+
+  @override
+  bool get isSignedIn => signedIn;
+
+  @override
+  String? get phone => signedIn ? '+221770000001' : null;
+
+  @override
+  Stream<bool> get signedInChanges => _changes.stream;
+
+  @override
+  Future<String?> accessToken({bool refresh = false}) async =>
+      signedIn ? 'jeton' : null;
+
+  @override
+  Future<void> sendCode(String phone) async => codesSentTo.add(phone);
+
+  @override
+  Future<void> verifyCode(String phone, String code) async {
+    if (code != '123456') throw const AuthFailure('Code incorrect ou expiré.');
+    signedIn = true;
+    _changes.add(true);
+  }
+
+  @override
+  Future<void> signOut() async {
+    signedIn = false;
+    _changes.add(false);
+  }
+}
+
+class FakeLiveFeed implements LiveFeed {
+  void Function()? listener;
+
+  @override
+  void start(void Function() onChange) => listener = onChange;
+
+  @override
+  void stop() => listener = null;
+}
+
+Backend fakeBackend(FakeApiServer server, FakeAuth auth) =>
+    Backend(auth: auth, api: server.api(), live: FakeLiveFeed());

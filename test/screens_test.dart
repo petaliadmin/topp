@@ -11,6 +11,8 @@ import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
 
+import 'fakes.dart';
+
 /// Parcourt chaque écran sur un petit Android (360 x 640) et échoue au moindre
 /// débordement. Avec `--update-goldens`, enregistre aussi les images.
 void main() {
@@ -82,6 +84,32 @@ void main() {
     );
     return store;
   }
+
+  testWidgets('écran de connexion', (tester) async {
+    tester.view
+      ..physicalSize = const Size(720, 1280)
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final store = (await tester.runAsync(() async {
+      final s = AppStore(
+        db: await memoryDatabase(),
+        places: const PlaceIndex([]),
+        backend: fakeBackend(FakeApiServer(), FakeAuth()),
+      );
+      await s.load();
+      return s;
+    }))!;
+    await tester.pumpWidget(ToppApp(store: store));
+    await tester.pump();
+    if (autoUpdateGoldenFiles) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('captures/light_0_connexion.png'),
+      );
+    }
+    store.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('tous les écrans, thème ${brightness.name}', (tester) async {

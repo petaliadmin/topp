@@ -73,6 +73,22 @@ Les jetons sont vérifiés avec les clés publiques du projet Supabase. Limite d
 
 ## Application
 
+Sans réglages, l'application fonctionne en **mode local** : rien ne quitte le téléphone. Avec un projet Supabase et l'API, elle demande une connexion par SMS :
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_... \
+  --dart-define=API_URL=https://api.exemple.sn
+```
+
+La CI lit ces valeurs dans les variables du dépôt (Settings > Secrets and variables > Actions > Variables) pour compiler l'APK. La clé publiable est faite pour être livrée dans l'application ; la clé secrète de Supabase ne doit jamais y figurer.
+
+- L'application lit la carte en direct dans Supabase et envoie ses positions à l'API, par lots, sans doublon.
+- Un traceur créé avant la connexion rejoint le compte à la première synchronisation, avec ses positions.
+- La déconnexion efface les données du compte de ce téléphone.
+
+
 ```bash
 flutter pub get
 flutter test

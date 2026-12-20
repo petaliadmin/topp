@@ -71,6 +71,23 @@ export class PositionBatchDto {
   positions!: PositionDto[];
 }
 
+export class HistoryQueryDto {
+  @ApiPropertyOptional({
+    description: 'Début du trajet. Par défaut : il y a 24 heures. Au plus 7 jours.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  since?: string;
+}
+
+export class PositionPointDto {
+  @ApiProperty() recordedAt!: string;
+  @ApiProperty() lat!: number;
+  @ApiProperty() lng!: number;
+  @ApiProperty() speedKmh!: number;
+  @ApiProperty() heading!: number;
+}
+
 export class PositionBatchResultDto {
   @ApiProperty({ description: 'Positions nouvellement enregistrées' })
   accepted!: number;
