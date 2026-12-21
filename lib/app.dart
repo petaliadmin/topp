@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
+import 'core/widgets.dart';
 import 'data/app_store.dart';
 import 'features/account/account_page.dart';
 import 'features/add/add_tracker_page.dart';
@@ -42,11 +43,40 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static const _addTab = 2;
 
   int _tab = 0;
   String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Après l'affichage : Android n'autorise le GPS qu'appli visible.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _comeBack());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _comeBack();
+  }
+
+  /// Au retour dans Topp (après un redémarrage, les réglages ou l'avis
+  /// d'arrêt) : relit les réglages et reprend le suivi s'il était voulu.
+  Future<void> _comeBack() async {
+    final store = widget.store;
+    await store.refreshPhoneStatus();
+    if (await store.resumeTrackingIfWanted() && mounted) {
+      showMessage(context, 'Suivi repris.');
+    }
+  }
 
   Future<void> _select(int index) async {
     if (index != _addTab) {

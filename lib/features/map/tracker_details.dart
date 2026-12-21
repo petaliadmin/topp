@@ -16,6 +16,7 @@ import '../../domain/theft.dart';
 import '../../domain/tracker.dart';
 import '../../domain/zone.dart';
 import '../add/device_setup_page.dart';
+import '../reliability/reliability_card.dart';
 import '../services/landmarks_page.dart';
 import 'live_share_sheet.dart';
 import 'today_card.dart';
@@ -52,6 +53,8 @@ class TrackerDetails extends StatelessWidget {
         if (tracker.isThisPhone) ...[
           const SizedBox(height: 16),
           _RecordButton(store: store),
+          const SectionTitle('Fiabilité du suivi'),
+          ReliabilityCard(store: store),
         ],
         if (fix != null) ...[
           const SizedBox(height: 18),
@@ -379,13 +382,15 @@ class _RecordButton extends StatelessWidget {
 Future<void> startRecording(BuildContext context, AppStore store) async {
   final problem = await store.startRecording();
   if (problem == null || !context.mounted) return;
-  showMessage(context, switch (problem) {
-    GpsProblem.serviceOff => 'Activez la localisation du téléphone.',
-    GpsProblem.denied => 'Topp a besoin de votre accord pour lire le GPS.',
-    GpsProblem.deniedForever =>
-      'Autorisez la position dans Paramètres > Applications > Topp.',
-  });
+  showMessage(context, gpsProblemMessage(problem));
 }
+
+String gpsProblemMessage(GpsProblem problem) => switch (problem) {
+  GpsProblem.serviceOff => 'Activez la localisation du téléphone.',
+  GpsProblem.denied => 'Topp a besoin de votre accord pour lire le GPS.',
+  GpsProblem.deniedForever =>
+    'Autorisez la position dans Paramètres > Applications > Topp.',
+};
 
 class _FenceEditor extends StatefulWidget {
   const _FenceEditor({

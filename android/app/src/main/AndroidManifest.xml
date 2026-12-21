@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13+ : alertes du serveur application fermée (demandé au besoin). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Seulement pour prévenir après un redémarrage : le GPS, lui, ne
+         reprend qu'à l'ouverture de Topp. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.hardware.location.gps"
@@ -40,6 +43,21 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- Petite icône et couleur des alertes poussées : le repère tissé. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/topp_indigo" />
         <!-- Canal utilisé si une notification n'en précise pas. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
@@ -58,6 +76,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="sms" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tel" />
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="topp_blue">#1F5EFF</color>
+    <!-- Indigo de la marque (identité « repère tissé »). -->
+    <color name="topp_indigo">#24307A</color>
 </resources>

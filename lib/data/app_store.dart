@@ -19,6 +19,7 @@ import 'api_client.dart';
 import 'app_database.dart';
 import 'backend.dart';
 import 'gps_recorder.dart';
+import 'phone_system.dart';
 import 'push.dart';
 import 'sync_service.dart';
 import 'voice.dart';
@@ -29,9 +30,15 @@ import 'voice.dart';
 /// téléphone. Avec, il faut un compte, et les traceurs sont partagés avec
 /// le serveur.
 class AppStore extends ChangeNotifier {
-  AppStore({required this.db, required PlaceIndex places, this.backend})
-    : _basePlaces = places,
-      _places = places;
+  AppStore({
+    required this.db,
+    required PlaceIndex places,
+    this.backend,
+    GpsRecorder? recorder,
+    this.system = const PhoneSystem(),
+  }) : _basePlaces = places,
+       _places = places,
+       _recorder = recorder ?? GpsRecorder();
 
   final AppDatabase db;
   final Backend? backend;
@@ -45,7 +52,16 @@ class AppStore extends ChangeNotifier {
   /// de Modou » parle plus que « à 3 km de Thiès ».
   PlaceIndex get places => _places;
 
-  final _recorder = GpsRecorder();
+  final GpsRecorder _recorder;
+
+  /// Réglages Android qui peuvent couper le suivi de ce téléphone.
+  final PhoneSystem system;
+
+  /// La personne a démarré le suivi et ne l'a pas arrêté elle-même.
+  bool trackingWanted = false;
+  PhoneStatus? phoneStatus;
+  Future<GpsProblem?>? _starting;
+
   final _voice = Voice();
   SyncService? _sync;
   StreamSubscription<bool>? _authSubscription;
@@ -104,6 +120,10 @@ class AppStore extends ChangeNotifier {
   String? get accountPhone => backend?.auth.phone;
   String? get gpsServerHost => backend?.gpsServerHost;
   bool get isRecording => _recorder.isRecording;
+
+  /// Le suivi devrait tourner mais s'est arrêté (redémarrage, erreur GPS…).
+  bool get trackingInterrupted =>
+      trackingWanted && !isRecording && thisPhone != null;
   Tracker? get thisPhone => trackers.where((t) => t.isThisPhone).firstOrNull;
   Tracker? byId(String id) => trackers.where((t) => t.id == id).firstOrNull;
 
@@ -128,6 +148,8 @@ class AppStore extends ChangeNotifier {
     _domainDirty = settings['domain_dirty'] == '1';
     _setLandmarks(_decodeLandmarks(settings['landmarks']));
     deviceProfiles = DeviceProfile.decodeAll(settings['device_profiles']);
+    trackingWanted = settings['tracking_wanted'] == 'true';
+    phoneStatus = await system.status();
     await _purge();
     await _reloadTrackers();
     alerts = await db.alerts();
@@ -301,6 +323,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _leaveAccount() async {
     await _recorder.stop();
+    await _setTrackingWanted(false);
     _pokeTimer?.cancel();
     _pokeTimer = null;
     backend?.live.stop();
@@ -509,7 +532,10 @@ class AppStore extends ChangeNotifier {
     if (backend != null && isServerId(tracker.id)) {
       await backend!.api.deleteTracker(tracker.id);
     }
-    if (tracker.isThisPhone) await _recorder.stop();
+    if (tracker.isThisPhone) {
+      await _recorder.stop();
+      await _setTrackingWanted(false);
+    }
     await db.deleteTracker(tracker.id);
     trackers = trackers.where((t) => t.id != tracker.id).toList();
     alerts = alerts.where((a) => a.trackerId != tracker.id).toList();
@@ -1050,21 +1076,68 @@ class AppStore extends ChangeNotifier {
 
   // ----------------------------------------------------- GPS de ce téléphone
 
-  Future<GpsProblem?> startRecording() async {
+  /// Démarre le suivi. Avec [askNotifications], demande d'abord l'accord
+  /// de notifier : sans lui, la personne ne verrait pas qu'elle est suivie.
+  Future<GpsProblem?> startRecording({bool askNotifications = true}) =>
+      // Le retour d'une fenêtre d'autorisation relance aussi la reprise :
+      // un seul démarrage à la fois.
+      _starting ??= _start(
+        askNotifications,
+      ).whenComplete(() => _starting = null);
+
+  Future<GpsProblem?> _start(bool askNotifications) async {
     final phone = thisPhone;
-    if (phone == null) return null;
+    if (phone == null || isRecording) return null;
+    if (askNotifications && phoneStatus?.notificationsAllowed != true) {
+      await system.requestNotifications();
+    }
     final problem = await _recorder.start(
       onFix: (fix) => unawaited(record(phone.id, fix)),
-      onStopped: notifyListeners,
+      onStopped: () => unawaited(_onInterrupted()),
     );
-    notifyListeners();
+    if (problem == null) {
+      await _setTrackingWanted(true);
+      await system.cancelTrackingStopped();
+    }
+    await refreshPhoneStatus();
     return problem;
+  }
+
+  /// Reprend le suivi si la personne ne l'avait pas arrêté. Renvoie vrai
+  /// s'il vient de reprendre.
+  Future<bool> resumeTrackingIfWanted() async {
+    if (!trackingInterrupted) return false;
+    final problem = await startRecording(askNotifications: false);
+    return problem == null && isRecording;
+  }
+
+  Future<void> _onInterrupted() async {
+    notifyListeners();
+    if (!trackingWanted) return;
+    await system.notifyTrackingStopped(
+      'Topp ne suit plus ce téléphone',
+      'Le suivi s’est arrêté. Touchez ici pour le reprendre.',
+    );
   }
 
   Future<void> stopRecording() async {
     await _recorder.stop();
+    await _setTrackingWanted(false);
+    await system.cancelTrackingStopped();
     notifyListeners();
     unawaited(syncNow());
+  }
+
+  Future<void> _setTrackingWanted(bool wanted) async {
+    if (trackingWanted == wanted) return;
+    trackingWanted = wanted;
+    await db.saveSetting('tracking_wanted', '$wanted');
+    await system.setTrackingWanted(wanted);
+  }
+
+  Future<void> refreshPhoneStatus() async {
+    phoneStatus = await system.status();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------- réglages
