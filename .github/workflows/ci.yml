@@ -62,6 +62,7 @@ jobs:
           --dart-define=FIREBASE_APP_ID=${{ vars.FIREBASE_APP_ID }}
           --dart-define=FIREBASE_SENDER_ID=${{ vars.FIREBASE_SENDER_ID }}
           --dart-define=FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
+          --dart-define=TOPP_SERVICE_PHONE=${{ vars.TOPP_SERVICE_PHONE }}
       - uses: actions/upload-artifact@v4
         with:
           name: topp-apk

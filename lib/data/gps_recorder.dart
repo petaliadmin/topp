@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../domain/tracker.dart';
@@ -21,17 +22,7 @@ class GpsRecorder {
     required void Function() onStopped,
   }) async {
     if (isRecording) return null;
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      return GpsProblem.serviceOff;
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.deniedForever) {
-      return GpsProblem.deniedForever;
-    }
-    if (permission == LocationPermission.denied) return GpsProblem.denied;
+    if (await ensureLocationAccess() case final problem?) return problem;
 
     // 25 m ou 15 s : assez précis pour un trajet, économe en batterie.
     final settings = AndroidSettings(
@@ -69,5 +60,43 @@ class GpsRecorder {
     final subscription = _subscription;
     _subscription = null;
     await subscription?.cancel();
+  }
+}
+
+/// Vérifie la localisation et l'accord ; renvoie le problème, ou `null`.
+Future<GpsProblem?> ensureLocationAccess() async {
+  if (!await Geolocator.isLocationServiceEnabled()) {
+    return GpsProblem.serviceOff;
+  }
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  if (permission == LocationPermission.deniedForever) {
+    return GpsProblem.deniedForever;
+  }
+  if (permission == LocationPermission.denied) return GpsProblem.denied;
+  return null;
+}
+
+/// Une seule position, pour une demande d'aide. Null si le GPS ne répond
+/// pas en 20 secondes (intérieur, ciel couvert).
+Future<Fix?> currentFix() async {
+  try {
+    final p = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
+    return Fix(
+      lat: p.latitude,
+      lng: p.longitude,
+      time: p.timestamp,
+      accuracyM: p.accuracy,
+    );
+  } on Exception catch (e) {
+    debugPrint('Position introuvable : $e');
+    return null;
   }
 }

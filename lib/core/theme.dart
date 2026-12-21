@@ -98,6 +98,11 @@ extension StatusColors on ColorScheme {
   Color get online => brightness == Brightness.dark
       ? const Color(0xFF5DD693)
       : ToppColors.green;
+
+  /// Réglage à corriger (jeton `attention` de l'identité).
+  Color get warning => brightness == Brightness.dark
+      ? const Color(0xFFF2B134)
+      : const Color(0xFF8A5300);
 }
 
 extension TrackerTypeIcon on TrackerType {
