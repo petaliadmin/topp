@@ -35,6 +35,7 @@ interface TrackerRow {
   silence_minutes: number | null;
   battery_min_pct: number | null;
   herd_id: string | null;
+  stolen: boolean;
   zone_lat: number | null;
   zone_lng: number | null;
   radius_m: number | null;
@@ -50,6 +51,8 @@ const SELECT_TRACKERS = `
          to_char(t.night_from, 'HH24:MI') as night_from,
          to_char(t.night_until, 'HH24:MI') as night_until, t.night_move_m,
          t.speed_limit_kmh, t.silence_minutes, t.battery_min_pct, t.herd_id,
+         exists (select 1 from public.theft_reports r
+                 where r.tracker_id = t.id and r.status = 'stolen') as stolen,
          extensions.st_y(g.center::extensions.geometry) as zone_lat,
          extensions.st_x(g.center::extensions.geometry) as zone_lng,
          g.radius_m, g.is_violated
@@ -186,6 +189,7 @@ function toDto(row: TrackerRow): Omit<TrackerDto, 'zones'> {
         : null,
     returnBy: row.return_by?.toISOString() ?? null,
     herdId: row.herd_id,
+    stolen: row.stolen,
     nightWatch:
       row.night_from && row.night_until && row.night_move_m
         ? { from: row.night_from, until: row.night_until, distanceM: row.night_move_m }

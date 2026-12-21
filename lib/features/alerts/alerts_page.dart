@@ -6,6 +6,7 @@ import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../domain/phrases.dart';
 import '../../domain/tracker.dart';
+import '../community/community_page.dart';
 
 class AlertsPage extends StatelessWidget {
   const AlertsPage({required this.store, super.key});
@@ -37,6 +38,12 @@ class AlertsPage extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
+        if (store.communityAlerts.any((a) => !a.isOwn)) ...[
+          const SectionTitle('Autour de vous'),
+          for (final alert in store.communityAlerts)
+            if (!alert.isOwn) CommunityAlertTile(alert: alert),
+          const SectionTitle('Mes traceurs'),
+        ],
         for (final alert in store.alerts)
           if (store.byId(alert.trackerId) case final tracker?)
             ListTile(

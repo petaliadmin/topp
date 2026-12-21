@@ -10,6 +10,7 @@ import '../domain/herd.dart';
 import '../domain/phrases.dart';
 import '../domain/place.dart';
 import '../domain/protocol.dart';
+import '../domain/theft.dart';
 import '../domain/tracker.dart';
 import '../domain/zone.dart';
 import 'api_client.dart';
@@ -66,6 +67,14 @@ class AppStore extends ChangeNotifier {
   /// Troupeaux du compte, gardés pour un usage hors ligne.
   List<Herd> herds = const [];
 
+  /// Déclarations de vol des traceurs suivis.
+  List<TheftReport> theftReports = const [];
+
+  /// Inscription à l'alerte entre éleveurs, et vols signalés autour.
+  CommunityWatch? communityWatch;
+  List<CommunityAlert> communityAlerts = const [];
+  bool _communityPrimed = false;
+
   /// Domaine choisi à l'entrée ; nul au tout premier lancement.
   AppDomain? domain;
 
@@ -93,6 +102,15 @@ class AppStore extends ChangeNotifier {
     trustedContact = settings['contact'] ?? '';
     domain = AppDomain.tryParse(settings['domain']);
     herds = _decodeHerds(settings['herds']);
+    theftReports = _decodeList(settings['theft_reports'], TheftReport.fromJson);
+    communityAlerts = _decodeList(
+      settings['community_alerts'],
+      CommunityAlert.fromJson,
+    );
+    communityWatch = switch (settings['community_watch']) {
+      final String source => _tryDecode(source, CommunityWatch.fromJson),
+      _ => null,
+    };
     _domainDirty = settings['domain_dirty'] == '1';
     _setLandmarks(_decodeLandmarks(settings['landmarks']));
     await _purge();
@@ -218,6 +236,14 @@ class AppStore extends ChangeNotifier {
     await db.clearAccountData();
     herds = const [];
     await db.saveSetting('herds', '[]');
+    theftReports = const [];
+    communityAlerts = const [];
+    communityWatch = null;
+    _communityPrimed = false;
+    for (final key in ['theft_reports', 'community_alerts']) {
+      await db.saveSetting(key, '[]');
+    }
+    await db.saveSetting('community_watch', 'null');
     await _reloadTrackers();
     alerts = await db.alerts();
     unseenAlerts = 0;
@@ -228,6 +254,7 @@ class AppStore extends ChangeNotifier {
   /// Applique l'état du serveur : il fait foi pour la liste des traceurs.
   Future<void> _applyRemote(List<RemoteTracker> remote) async {
     await _refreshHerds();
+    await _refreshTheft();
     // Un traceur adopté a des positions en attente : on relance tout de
     // suite un envoi plutôt que d'attendre le prochain tour.
     final adopted = await _adoptLocalTrackers();
@@ -581,6 +608,140 @@ class AppStore extends ChangeNotifier {
     final updated = await _accountApi.copyHerdSettings(herd.id, from.id);
     await syncNow();
     return updated;
+  }
+
+  // ------------------------------------------------------------------ vol
+
+  TheftReport? openReportFor(Tracker tracker) => theftReports
+      .where((r) => r.trackerId == tracker.id && r.stolen)
+      .firstOrNull;
+
+  /// Déclare un vol ; lève [ApiException] (déjà déclaré, réseau…).
+  Future<TheftReport> reportTheft(
+    Tracker tracker, {
+    required bool shareCommunity,
+    DateTime? since,
+    String? note,
+  }) async {
+    final report = await _requireApi(tracker).reportTheft(
+      tracker.id,
+      shareCommunity: shareCommunity,
+      since: since,
+      note: note,
+    );
+    await _setReports([report, ...theftReports.where((r) => r.id != report.id)]);
+    _markStolen(tracker.id, stolen: true);
+    return report;
+  }
+
+  Future<void> markFound(Tracker tracker, TheftReport report) async {
+    final found = await _requireApi(tracker).markFound(report.id);
+    await _setReports([
+      for (final r in theftReports) r.id == found.id ? found : r,
+    ]);
+    _markStolen(tracker.id, stolen: false);
+  }
+
+  /// Lien de 30 jours vers le dossier PDF, à envoyer à la gendarmerie.
+  Future<String> theftDocumentUrl(Tracker tracker, TheftReport report) =>
+      _requireApi(tracker).theftDocumentUrl(report.id);
+
+  /// S'inscrire, ou changer de rayon, autour d'un point (arrondi au km par
+  /// le serveur).
+  Future<void> setCommunityWatch(CommunityWatch watch) async {
+    communityWatch = await _accountApi.setCommunityWatch(watch);
+    await db.saveSetting('community_watch', jsonEncode(communityWatch!.toJson()));
+    notifyListeners();
+    unawaited(_refreshTheft());
+  }
+
+  Future<void> stopCommunityWatch() async {
+    await _accountApi.stopCommunityWatch();
+    communityWatch = null;
+    communityAlerts = const [];
+    await db.saveSetting('community_watch', 'null');
+    await db.saveSetting('community_alerts', '[]');
+    notifyListeners();
+  }
+
+  void _markStolen(String trackerId, {required bool stolen}) {
+    trackers = [
+      for (final t in trackers)
+        t.id == trackerId ? t.copyWith(stolen: stolen) : t,
+    ];
+    notifyListeners();
+  }
+
+  Future<void> _refreshTheft() async {
+    final backend = this.backend;
+    if (backend == null || needsSignIn) return;
+    try {
+      await _setReports(await backend.api.theftReports());
+      final watch = await backend.api.communityWatch();
+      communityWatch = watch;
+      await db.saveSetting(
+        'community_watch',
+        watch == null ? 'null' : jsonEncode(watch.toJson()),
+      );
+      final alerts = watch == null
+          ? const <CommunityAlert>[]
+          : await backend.api.communityAlerts();
+      await _applyCommunityAlerts(alerts);
+    } on ApiException catch (e) {
+      debugPrint('Vols non relus : ${e.message}');
+    }
+  }
+
+  /// Un vol signalé par un voisin est annoncé une fois, à voix haute.
+  Future<void> _applyCommunityAlerts(List<CommunityAlert> alerts) async {
+    final known = {for (final a in communityAlerts) a.id};
+    final fresh = [
+      for (final a in alerts)
+        if (!known.contains(a.id) && a.stolen && !a.isOwn) a,
+    ];
+    final primed = _communityPrimed;
+    _communityPrimed = true;
+    communityAlerts = List.unmodifiable(alerts);
+    await db.saveSetting(
+      'community_alerts',
+      jsonEncode([for (final a in alerts) a.toJson()]),
+    );
+    if (primed && fresh.isNotEmpty) {
+      unseenAlerts += fresh.length;
+      unawaited(
+        _voice.speak(communityPhrase(fresh.first), language),
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<void> _setReports(List<TheftReport> reports) async {
+    theftReports = List.unmodifiable(reports);
+    await db.saveSetting(
+      'theft_reports',
+      jsonEncode([for (final r in reports) r.toJson()]),
+    );
+    notifyListeners();
+  }
+
+  static List<T> _decodeList<T>(String? source, T? Function(Object?) parse) {
+    if (source == null) return const [];
+    try {
+      return [
+        for (final item in jsonDecode(source) as List<dynamic>)
+          if (parse(item) case final value?) value,
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  static T? _tryDecode<T>(String source, T? Function(Object?) parse) {
+    try {
+      return parse(jsonDecode(source));
+    } on Object {
+      return null;
+    }
   }
 
   Future<void> _refreshHerds() async {

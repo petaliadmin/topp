@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:topp/data/api_client.dart';
 import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
 import 'package:topp/data/sync_service.dart';
@@ -6,6 +7,7 @@ import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/herd.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
+import 'package:topp/domain/theft.dart';
 import 'package:topp/domain/tracker.dart';
 import 'package:topp/domain/zone.dart';
 
@@ -313,6 +315,61 @@ void main() {
     expect(store.herds, isEmpty);
     expect(store.byId(c1)!.herdId, isNull);
     expect(store.trackers, hasLength(3), reason: 'les colliers restent');
+  });
+
+  test('vol : déclaré, dossier, retrouvé ; et alerte d’un voisin', () async {
+    final bull = server.addRemote(name: 'Taureau Mbaye', type: 'animal');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    final report = await store.reportTheft(
+      store.byId(bull)!,
+      shareCommunity: true,
+      note: 'Parc ouvert',
+    );
+    expect(store.byId(bull)!.stolen, isTrue);
+    expect(store.openReportFor(store.byId(bull)!)!.id, report.id);
+    expect(server.theftReports.single['shareCommunity'], isNull);
+    expect(server.theftReports.single['sharedWithCommunity'], isTrue);
+    await expectLater(
+      store.reportTheft(store.byId(bull)!, shareCommunity: false),
+      throwsA(isA<ApiException>()),
+    );
+
+    final url = await store.theftDocumentUrl(store.byId(bull)!, report);
+    expect(url, startsWith('https://api.test/d/'));
+
+    // Inscription : la première lecture ne compte pas comme nouvelle.
+    await store.setCommunityWatch(
+      const CommunityWatch(lat: 15.41234, lng: -15.45678, radiusKm: 20),
+    );
+    await settle();
+    expect(store.communityWatch!.lat, 15.41);
+    server.communityAlerts.add({
+      'id': 7,
+      'label': '40 bovins',
+      'heading': 'nord',
+      'status': 'stolen',
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'lat': 15.45,
+      'lng': -15.4,
+      'distanceKm': 8.2,
+      'isOwn': false,
+    });
+    final before = store.unseenAlerts;
+    await store.syncNow();
+    await settle();
+    expect(store.communityAlerts.single.french, 'Vol signalé à 8,2 km : 40 bovins, parti vers le nord.');
+    expect(store.unseenAlerts, before + 1);
+
+    await store.markFound(store.byId(bull)!, report);
+    expect(store.byId(bull)!.stolen, isFalse);
+    expect(store.openReportFor(store.byId(bull)!), isNull);
+
+    await store.stopCommunityWatch();
+    expect(store.communityWatch, isNull);
+    expect(store.communityAlerts, isEmpty);
   });
 
   test('un lecteur voit les zones sans pouvoir les changer', () async {

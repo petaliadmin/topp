@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../domain/app_domain.dart';
 import '../domain/herd.dart';
 import '../domain/protocol.dart';
+import '../domain/theft.dart';
 import '../domain/tracker.dart';
 import '../domain/zone.dart';
 
@@ -247,6 +248,68 @@ class ToppApi {
     }
   }
 
+  // ------------------------------------------------------------------ vol
+
+  Future<TheftReport> reportTheft(
+    String trackerId, {
+    required bool shareCommunity,
+    DateTime? since,
+    String? note,
+  }) async => _report(
+    await _send(
+      'POST',
+      '/trackers/$trackerId/theft-reports',
+      body: {
+        'shareCommunity': shareCommunity,
+        if (since != null) 'since': since.toUtc().toIso8601String(),
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    ),
+  );
+
+  Future<List<TheftReport>> theftReports() async {
+    final body = await _send('GET', '/theft-reports');
+    return [
+      for (final item in body as List<dynamic>)
+        ?TheftReport.fromJson(item),
+    ];
+  }
+
+  Future<TheftReport> markFound(String reportId) async =>
+      _report(await _send('PUT', '/theft-reports/$reportId/found'));
+
+  /// Lien de 30 jours vers le dossier PDF pour la plainte.
+  Future<String> theftDocumentUrl(String reportId) async {
+    final body = await _send('POST', '/theft-reports/$reportId/document');
+    return switch (body) {
+      {'url': final String url} => url,
+      _ => throw const ApiException(500, 'Réponse du serveur illisible.'),
+    };
+  }
+
+  Future<CommunityWatch?> communityWatch() async =>
+      CommunityWatch.fromJson(await _send('GET', '/community/watch'));
+
+  Future<CommunityWatch> setCommunityWatch(CommunityWatch watch) async =>
+      CommunityWatch.fromJson(
+        await _send('PUT', '/community/watch', body: watch.toJson()),
+      ) ??
+      (throw const ApiException(500, 'Réponse du serveur illisible.'));
+
+  Future<void> stopCommunityWatch() => _send('DELETE', '/community/watch');
+
+  Future<List<CommunityAlert>> communityAlerts() async {
+    final body = await _send('GET', '/community/alerts');
+    return [
+      for (final item in body as List<dynamic>)
+        ?CommunityAlert.fromJson(item),
+    ];
+  }
+
+  static TheftReport _report(Object? body) =>
+      TheftReport.fromJson(body) ??
+      (throw const ApiException(500, 'Réponse du serveur illisible.'));
+
   // ------------------------------------------------------------ troupeaux
 
   Future<List<Herd>> herds() async {
@@ -442,6 +505,7 @@ class ToppApi {
           nightWatch: NightWatch.fromJson(map['nightWatch']),
           theftWatch: TheftWatch.fromJson(map['theftWatch']),
           herdId: map['herdId'] as String?,
+          stolen: map['stolen'] == true,
           zones: [
             for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
               ?Zone.fromJson(zone),

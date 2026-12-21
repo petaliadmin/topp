@@ -68,6 +68,8 @@ export class TrackerDto {
   returnBy!: string | null;
   @ApiPropertyOptional({ nullable: true, description: 'Troupeau du collier' })
   herdId!: string | null;
+  @ApiProperty({ description: 'Un vol est déclaré et pas encore retrouvé' })
+  stolen!: boolean;
   @ApiPropertyOptional({ type: NightWatchDto, nullable: true })
   nightWatch!: NightWatchDto | null;
   @ApiPropertyOptional({ type: TheftWatchDto, nullable: true })
