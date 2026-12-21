@@ -43,6 +43,20 @@ Phrase alertPhrase(Tracker tracker, AlertKind kind, {String? zone}) =>
         'yëngu ci guddi gi.',
     french: '${tracker.name} se déplace pendant la nuit.',
   ),
+  AlertKind.speeding => Phrase(
+    wolof:
+        '${tracker.type.wolof} dafa${tracker.type.plural ? ' ñu' : ''} '
+        'dem gaaw lool : xool bu baax.',
+    french: '${tracker.name} va trop vite : il est peut-être dans un véhicule.',
+  ),
+  AlertKind.silent => Phrase(
+    wolof: '${tracker.type.wolof} : dara dikkul ci jamono ji.',
+    french: '${tracker.name} ne donne plus de nouvelles.',
+  ),
+  AlertKind.lowBattery => Phrase(
+    wolof: 'Batri bu ${tracker.type.wolof} dafa bëgg a jeex.',
+    french: 'La batterie de ${tracker.name} est presque vide.',
+  ),
   AlertKind.notReturned => Phrase(
     wolof:
         '${tracker.type.wolof} dellusiwul${tracker.type.plural ? ' ñu' : ''} '

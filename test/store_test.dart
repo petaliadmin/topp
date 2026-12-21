@@ -235,6 +235,41 @@ void main() {
     expect(store.byId(cow)!.nightWatch, isNull);
   });
 
+  test('protection contre le vol : conseillée, gardée ; alertes graduées', () async {
+    final bull = server.addRemote(name: 'Taureau Mbaye', type: 'animal');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    final suggested = TheftWatch.suggestedFor(TrackerType.animal);
+    expect(suggested.speedLimitKmh, 12);
+    await store.setTheftWatch(store.byId(bull)!, suggested);
+    expect(server.trackers[bull]!['theftWatch'], {
+      'speedLimitKmh': 12,
+      'silenceMinutes': 240,
+      'batteryMinPct': 20,
+    });
+    await store.syncNow();
+    await settle();
+    expect(store.byId(bull)!.theftWatch, suggested);
+
+    server
+      ..addAlert(bull, 'low_battery', extra: {'battery': 19})
+      ..addAlert(bull, 'speeding', extra: {'speedKmh': 62.4});
+    await store.syncNow();
+    await settle();
+    final speeding = store.alerts.first;
+    expect(speeding.kind, AlertKind.speeding);
+    expect(speeding.kind.severity, AlertSeverity.critical);
+    expect(speeding.detail, '62 km/h');
+    expect(store.alerts[1].detail, 'batterie 19 %');
+    expect(store.alerts[1].kind.severity, AlertSeverity.info);
+
+    await store.setTheftWatch(store.byId(bull)!, const TheftWatch());
+    expect(server.trackers[bull]!['theftWatch'], isNull);
+    expect(store.byId(bull)!.theftWatch, isNull);
+  });
+
   test('un lecteur voit les zones sans pouvoir les changer', () async {
     final herd = server.addRemote(name: 'Troupeau prêté', role: 'viewer');
     server.zonesOf(herd).add({

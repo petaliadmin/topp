@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Database } from '../database/database.module';
 import { GeofenceDto } from '../trackers/trackers.dto';
 import { TrackersService } from '../trackers/trackers.service';
-import { AlertDto, GeofenceInputDto, NightWatchDto } from './safety.dto';
+import { AlertDto, GeofenceInputDto, NightWatchDto, TheftWatchDto } from './safety.dto';
 
 /** Une heure de retour se prévoit au plus 7 jours à l'avance. */
 export const MAX_RETURN_MS = 7 * 24 * 3600_000;
@@ -75,6 +75,19 @@ export class SafetyService {
     );
   }
 
+  /** Protection contre le vol : chaque réglage changé repart d'un état calme. */
+  async setTheftWatch(userId: string, trackerId: string, watch: TheftWatchDto): Promise<void> {
+    await this.trackers.assertOwner(userId, trackerId);
+    await this.db.query(
+      `update public.trackers set
+         speed_limit_kmh = $2, speed_streak = 0, speed_alerted = false,
+         silence_minutes = $3, silence_alerted = false,
+         battery_min_pct = $4, battery_alerted = false
+       where id = $1`,
+      [trackerId, watch.speedLimitKmh, watch.silenceMinutes, watch.batteryMinPct],
+    );
+  }
+
   /** Tout membre peut lancer un SOS : les autres membres le voient. */
   async sos(userId: string, trackerId: string): Promise<{ id: number }> {
     await this.trackers.roleOf(userId, trackerId);
@@ -97,11 +110,15 @@ export class SafetyService {
       occurred_at: Date;
       zone_name: string | null;
       moved_m: string | null;
+      speed_kmh: string | null;
+      battery: string | null;
+      last_seen: string | null;
       lat: number | null;
       lng: number | null;
     }>(
       `select a.id, a.tracker_id, a.kind, a.occurred_at, a.details->>'zone_name' as zone_name,
-              a.details->>'moved_m' as moved_m,
+              a.details->>'moved_m' as moved_m, a.details->>'speed_kmh' as speed_kmh,
+              a.details->>'battery' as battery, a.details->>'last_seen' as last_seen,
               extensions.st_y(a.location::extensions.geometry) as lat,
               extensions.st_x(a.location::extensions.geometry) as lng
        from public.alerts a
@@ -117,6 +134,9 @@ export class SafetyService {
       occurredAt: r.occurred_at.toISOString(),
       zoneName: r.zone_name,
       movedM: r.moved_m === null ? null : Number(r.moved_m),
+      speedKmh: r.speed_kmh === null ? null : Number(r.speed_kmh),
+      battery: r.battery === null ? null : Number(r.battery),
+      lastSeen: r.last_seen === null ? null : new Date(r.last_seen).toISOString(),
       lat: r.lat,
       lng: r.lng,
     }));

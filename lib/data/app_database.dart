@@ -22,7 +22,7 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
         onUpgrade: _upgrade,
@@ -42,7 +42,7 @@ class AppDatabase {
         is_this_phone INTEGER NOT NULL DEFAULT 0,
         is_owner INTEGER NOT NULL DEFAULT 1,
         fence_lat REAL, fence_lng REAL, fence_km REAL,
-        return_by INTEGER, zones_json TEXT, night_json TEXT
+        return_by INTEGER, zones_json TEXT, night_json TEXT, theft_json TEXT
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
     await db.execute('''
@@ -61,7 +61,7 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tracker_id TEXT NOT NULL REFERENCES trackers(id) ON DELETE CASCADE,
         kind TEXT NOT NULL, time INTEGER NOT NULL, place TEXT NOT NULL,
-        server_id INTEGER, zone_name TEXT
+        server_id INTEGER, zone_name TEXT, detail TEXT
       )''');
     await _alertIndex(db);
     await db.execute(
@@ -93,6 +93,10 @@ class AppDatabase {
     if (from < 5) {
       await db.execute('ALTER TABLE trackers ADD COLUMN night_json TEXT');
     }
+    if (from < 6) {
+      await db.execute('ALTER TABLE trackers ADD COLUMN theft_json TEXT');
+      await db.execute('ALTER TABLE alerts ADD COLUMN detail TEXT');
+    }
   }
 
   Future<void> close() => _db.close();
@@ -110,14 +114,16 @@ class AppDatabase {
   /// son heure de retour, sans toucher au fait que ce soit ce téléphone.
   Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
     'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner,'
-    ' fence_lat, fence_lng, fence_km, return_by, zones_json, night_json)'
-    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ' fence_lat, fence_lng, fence_km, return_by, zones_json, night_json,'
+    ' theft_json)'
+    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
     ' type = excluded.type, protocol = excluded.protocol,'
     ' identifier = excluded.identifier, is_owner = excluded.is_owner,'
     ' fence_lat = excluded.fence_lat, fence_lng = excluded.fence_lng,'
     ' fence_km = excluded.fence_km, return_by = excluded.return_by,'
-    ' zones_json = excluded.zones_json, night_json = excluded.night_json',
+    ' zones_json = excluded.zones_json, night_json = excluded.night_json,'
+    ' theft_json = excluded.theft_json',
     [
       t.id,
       t.name,
@@ -131,8 +137,29 @@ class AppDatabase {
       t.returnBy?.millisecondsSinceEpoch,
       _zonesToJson(t.zones),
       _nightToJson(t.nightWatch),
+      _theftToJson(t.theftWatch),
     ],
   );
+
+  Future<void> saveTheftWatch(String trackerId, TheftWatch? watch) =>
+      _db.update(
+        'trackers',
+        {'theft_json': _theftToJson(watch)},
+        where: 'id = ?',
+        whereArgs: [trackerId],
+      );
+
+  static String? _theftToJson(TheftWatch? watch) =>
+      watch == null || watch.isEmpty ? null : jsonEncode(watch.toJson());
+
+  static TheftWatch? _theftFromJson(Object? source) {
+    if (source is! String) return null;
+    try {
+      return TheftWatch.fromJson(jsonDecode(source));
+    } on FormatException {
+      return null;
+    }
+  }
 
   Future<void> saveNightWatch(String trackerId, NightWatch? watch) =>
       _db.update(
@@ -321,6 +348,7 @@ class AppDatabase {
       'place': a.place,
       'server_id': a.serverId,
       'zone_name': a.zoneName,
+      'detail': a.detail,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     return id > 0;
   }
@@ -345,6 +373,7 @@ class AppDatabase {
           place: r['place']! as String,
           serverId: r['server_id'] as int?,
           zoneName: r['zone_name'] as String?,
+          detail: r['detail'] as String?,
         ),
     ];
   }
@@ -379,6 +408,7 @@ class AppDatabase {
     'return_by': t.returnBy?.millisecondsSinceEpoch,
     'zones_json': _zonesToJson(t.zones),
     'night_json': _nightToJson(t.nightWatch),
+    'theft_json': _theftToJson(t.theftWatch),
   };
 
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
@@ -400,6 +430,7 @@ class AppDatabase {
       returnBy: r['return_by'] == null ? null : _time(r['return_by']),
       zones: _zonesFromJson(r['zones_json']),
       nightWatch: _nightFromJson(r['night_json']),
+      theftWatch: _theftFromJson(r['theft_json']),
       fence: km == null
           ? null
           : GeoFence(

@@ -60,6 +60,7 @@ class FakeApiServer {
       'returnBy': null,
       'zones': <Map<String, dynamic>>[],
       'nightWatch': null,
+      'theftWatch': null,
     };
     return id;
   }
@@ -73,9 +74,11 @@ class FakeApiServer {
     String kind, {
     DateTime? at,
     String? zoneName,
+    Map<String, dynamic> extra = const {},
   }) {
     final id = alerts.length + 1;
     alerts.insert(0, {
+      ...extra,
       'zoneName': zoneName,
       'id': id,
       'trackerId': trackerId,
@@ -163,6 +166,10 @@ class FakeApiServer {
           return http.Response('', 204);
         case ('return', 'PUT'):
           tracker['returnBy'] = body['returnBy'];
+          return http.Response('', 204);
+        case ('theft-watch', 'PUT'):
+          final empty = body.values.every((v) => v == null);
+          tracker['theftWatch'] = empty ? null : body;
           return http.Response('', 204);
         case ('night-watch', 'PUT'):
           tracker['nightWatch'] = body;

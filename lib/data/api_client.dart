@@ -53,6 +53,7 @@ class RemoteAlert {
     this.lat,
     this.lng,
     this.zoneName,
+    this.detail,
   });
 
   final int id;
@@ -62,6 +63,7 @@ class RemoteAlert {
   final double? lat;
   final double? lng;
   final String? zoneName;
+  final String? detail;
 }
 
 /// Lien de suivi en direct. [url] n'est connu qu'à la création : le
@@ -244,6 +246,12 @@ class ToppApi {
     }
   }
 
+  Future<void> setTheftWatch(String trackerId, TheftWatch watch) => _send(
+    'PUT',
+    '/trackers/$trackerId/theft-watch',
+    body: watch.toJson(),
+  );
+
   Future<Zone> createZone(String trackerId, ZoneDraft draft) async =>
       _zone(
         await _send('POST', '/trackers/$trackerId/zones', body: draft.toJson()),
@@ -381,6 +389,7 @@ class ToppApi {
           isOwner: role == 'owner',
           fence: _parseFence(map['geofence']),
           nightWatch: NightWatch.fromJson(map['nightWatch']),
+          theftWatch: TheftWatch.fromJson(map['theftWatch']),
           zones: [
             for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
               ?Zone.fromJson(zone),
@@ -415,6 +424,9 @@ class ToppApi {
     'left_zone': AlertKind.leftZone,
     'entered_zone': AlertKind.enteredZone,
     'night_movement': AlertKind.nightMovement,
+    'speeding': AlertKind.speeding,
+    'silent': AlertKind.silent,
+    'low_battery': AlertKind.lowBattery,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };
@@ -441,7 +453,20 @@ class ToppApi {
         lat: placed ? lat : null,
         lng: placed ? lng : null,
         zoneName: map['zoneName'] as String?,
+        detail: _alertDetail(map),
       );
+    }
+    return null;
+  }
+
+  /// La précision la plus parlante de l'alerte, en clair.
+  static String? _alertDetail(Map<String, dynamic> map) {
+    if (map['speedKmh'] case final num speed) return '${speed.round()} km/h';
+    if (map['battery'] case final num battery) return 'batterie ${battery.round()} %';
+    if (map['movedM'] case final num moved) {
+      return moved < 1000
+          ? '${moved.round()} m parcourus'
+          : '${(moved / 1000).toStringAsFixed(1)} km parcourus';
     }
     return null;
   }

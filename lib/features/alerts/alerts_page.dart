@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../domain/phrases.dart';
+import '../../domain/tracker.dart';
 
 class AlertsPage extends StatelessWidget {
   const AlertsPage({required this.store, super.key});
@@ -40,7 +41,10 @@ class AlertsPage extends StatelessWidget {
           if (store.byId(alert.trackerId) case final tracker?)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: IconTile(icon: tracker.type.icon),
+              leading: _SeverityIcon(
+                severity: alert.kind.severity,
+                icon: tracker.type.icon,
+              ),
               title: Text(
                 alertPhrase(
                   tracker,
@@ -50,7 +54,9 @@ class AlertsPage extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                '${alertPhrase(tracker, alert.kind, zone: alert.zoneName).french}\n'
+                '${alert.kind.severity.label} · '
+                '${alertPhrase(tracker, alert.kind, zone: alert.zoneName).french}'
+                '${alert.detail == null ? '' : ' (${alert.detail})'}\n'
                 '${formatAge(alert.time, DateTime.now())}, ${alert.place}',
               ),
               isThreeLine: true,
@@ -65,4 +71,41 @@ class AlertsPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Icône du traceur sur fond coloré selon la gravité : rouge pour un vol
+/// probable, ambre à vérifier, neutre pour une information.
+class _SeverityIcon extends StatelessWidget {
+  const _SeverityIcon({required this.severity, required this.icon});
+
+  final AlertSeverity severity;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (background, foreground) = switch (severity) {
+      AlertSeverity.critical => (scheme.errorContainer, scheme.onErrorContainer),
+      AlertSeverity.warning => (
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
+      AlertSeverity.info => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+    };
+    return Semantics(
+      label: severity.label,
+      child: Container(
+        width: 52,
+        height: 48,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(icon, color: foreground),
+      ),
+    );
+  }
 }
