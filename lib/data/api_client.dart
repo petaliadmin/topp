@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/app_domain.dart';
+import '../domain/herd.dart';
 import '../domain/protocol.dart';
 import '../domain/tracker.dart';
 import '../domain/zone.dart';
@@ -246,6 +247,56 @@ class ToppApi {
     }
   }
 
+  // ------------------------------------------------------------ troupeaux
+
+  Future<List<Herd>> herds() async {
+    final body = await _send('GET', '/herds');
+    return [
+      for (final item in body as List<dynamic>)
+        ?Herd.fromJson(item),
+    ];
+  }
+
+  Future<Herd> createHerd(HerdDraft draft) async =>
+      _herd(await _send('POST', '/herds', body: draft.toJson()));
+
+  Future<Herd> updateHerd(String herdId, HerdDraft draft) async =>
+      _herd(await _send('PUT', '/herds/$herdId', body: draft.toJson()));
+
+  Future<void> deleteHerd(String herdId) async {
+    try {
+      await _send('DELETE', '/herds/$herdId');
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+    }
+  }
+
+  Future<Herd> setHerdCollars(String herdId, List<String> trackerIds) async =>
+      _herd(
+        await _send(
+          'PUT',
+          '/herds/$herdId/trackers',
+          body: {'trackerIds': trackerIds},
+        ),
+      );
+
+  /// Nombre de colliers mis à jour.
+  Future<int> copyHerdSettings(String herdId, String fromTrackerId) async {
+    final body = await _send(
+      'POST',
+      '/herds/$herdId/copy-settings',
+      body: {'fromTrackerId': fromTrackerId},
+    );
+    return switch (body) {
+      {'updated': final num n} => n.toInt(),
+      _ => 0,
+    };
+  }
+
+  static Herd _herd(Object? body) =>
+      Herd.fromJson(body) ??
+      (throw const ApiException(500, 'Réponse du serveur illisible.'));
+
   Future<void> setTheftWatch(String trackerId, TheftWatch watch) => _send(
     'PUT',
     '/trackers/$trackerId/theft-watch',
@@ -390,6 +441,7 @@ class ToppApi {
           fence: _parseFence(map['geofence']),
           nightWatch: NightWatch.fromJson(map['nightWatch']),
           theftWatch: TheftWatch.fromJson(map['theftWatch']),
+          herdId: map['herdId'] as String?,
           zones: [
             for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
               ?Zone.fromJson(zone),
@@ -427,6 +479,7 @@ class ToppApi {
     'speeding': AlertKind.speeding,
     'silent': AlertKind.silent,
     'low_battery': AlertKind.lowBattery,
+    'isolated': AlertKind.isolated,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };
@@ -463,6 +516,11 @@ class ToppApi {
   static String? _alertDetail(Map<String, dynamic> map) {
     if (map['speedKmh'] case final num speed) return '${speed.round()} km/h';
     if (map['battery'] case final num battery) return 'batterie ${battery.round()} %';
+    if (map['nearestM'] case final num nearest) {
+      return nearest < 1000
+          ? 'à ${nearest.round()} m des autres'
+          : 'à ${(nearest / 1000).toStringAsFixed(1)} km des autres';
+    }
     if (map['movedM'] case final num moved) {
       return moved < 1000
           ? '${moved.round()} m parcourus'

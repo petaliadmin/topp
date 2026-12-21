@@ -22,7 +22,7 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 6,
+        version: 7,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
         onUpgrade: _upgrade,
@@ -42,7 +42,8 @@ class AppDatabase {
         is_this_phone INTEGER NOT NULL DEFAULT 0,
         is_owner INTEGER NOT NULL DEFAULT 1,
         fence_lat REAL, fence_lng REAL, fence_km REAL,
-        return_by INTEGER, zones_json TEXT, night_json TEXT, theft_json TEXT
+        return_by INTEGER, zones_json TEXT, night_json TEXT, theft_json TEXT,
+        herd_id TEXT
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
     await db.execute('''
@@ -97,6 +98,9 @@ class AppDatabase {
       await db.execute('ALTER TABLE trackers ADD COLUMN theft_json TEXT');
       await db.execute('ALTER TABLE alerts ADD COLUMN detail TEXT');
     }
+    if (from < 7) {
+      await db.execute('ALTER TABLE trackers ADD COLUMN herd_id TEXT');
+    }
   }
 
   Future<void> close() => _db.close();
@@ -115,15 +119,15 @@ class AppDatabase {
   Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
     'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner,'
     ' fence_lat, fence_lng, fence_km, return_by, zones_json, night_json,'
-    ' theft_json)'
-    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ' theft_json, herd_id)'
+    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
     ' type = excluded.type, protocol = excluded.protocol,'
     ' identifier = excluded.identifier, is_owner = excluded.is_owner,'
     ' fence_lat = excluded.fence_lat, fence_lng = excluded.fence_lng,'
     ' fence_km = excluded.fence_km, return_by = excluded.return_by,'
     ' zones_json = excluded.zones_json, night_json = excluded.night_json,'
-    ' theft_json = excluded.theft_json',
+    ' theft_json = excluded.theft_json, herd_id = excluded.herd_id',
     [
       t.id,
       t.name,
@@ -138,6 +142,7 @@ class AppDatabase {
       _zonesToJson(t.zones),
       _nightToJson(t.nightWatch),
       _theftToJson(t.theftWatch),
+      t.herdId,
     ],
   );
 
@@ -409,6 +414,7 @@ class AppDatabase {
     'zones_json': _zonesToJson(t.zones),
     'night_json': _nightToJson(t.nightWatch),
     'theft_json': _theftToJson(t.theftWatch),
+    'herd_id': t.herdId,
   };
 
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
@@ -431,6 +437,7 @@ class AppDatabase {
       zones: _zonesFromJson(r['zones_json']),
       nightWatch: _nightFromJson(r['night_json']),
       theftWatch: _theftFromJson(r['theft_json']),
+      herdId: r['herd_id'] as String?,
       fence: km == null
           ? null
           : GeoFence(

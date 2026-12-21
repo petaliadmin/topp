@@ -3,6 +3,7 @@ import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
 import 'package:topp/data/sync_service.dart';
 import 'package:topp/domain/app_domain.dart';
+import 'package:topp/domain/herd.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
@@ -268,6 +269,50 @@ void main() {
     await store.setTheftWatch(store.byId(bull)!, const TheftWatch());
     expect(server.trackers[bull]!['theftWatch'], isNull);
     expect(store.byId(bull)!.theftWatch, isNull);
+  });
+
+  test('troupeau : créé, colliers rangés, réglages copiés, supprimé', () async {
+    final c1 = server.addRemote(name: 'Collier 1', type: 'animal');
+    final c2 = server.addRemote(name: 'Collier 2', type: 'animal');
+    final borrowed = server.addRemote(name: 'Prêté', role: 'viewer');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+    expect(store.ownCollars.map((t) => t.id), isNot(contains(borrowed)));
+
+    final herd = await store.saveHerd(
+      const HerdDraft(
+        name: 'Troupeau de Samba',
+        species: Species.bovins,
+        headCount: 40,
+        isolationM: 500,
+      ),
+    );
+    final withCollars = await store.setHerdCollars(herd, [c1, c2]);
+    expect(withCollars.headsPerCollar, 20);
+    expect(store.collarsOf(withCollars).map((t) => t.id), [c1, c2]);
+
+    // L'inventaire reste lisible hors ligne, après redémarrage.
+    await settle();
+    final again = AppStore(db: db, places: const PlaceIndex([]));
+    await again.load();
+    expect(again.herds.single.name, 'Troupeau de Samba');
+    expect(again.byId(c1)!.herdId, herd.id);
+    again.dispose();
+
+    expect(await store.copyHerdSettings(withCollars, store.byId(c1)!), 1);
+    expect(server.copiedFrom, [c1]);
+
+    server.addAlert(c2, 'isolated', extra: {'nearestM': 1830});
+    await store.syncNow();
+    await settle();
+    expect(store.alerts.first.kind, AlertKind.isolated);
+    expect(store.alerts.first.detail, 'à 1.8 km des autres');
+
+    await store.deleteHerd(withCollars);
+    expect(store.herds, isEmpty);
+    expect(store.byId(c1)!.herdId, isNull);
+    expect(store.trackers, hasLength(3), reason: 'les colliers restent');
   });
 
   test('un lecteur voit les zones sans pouvoir les changer', () async {

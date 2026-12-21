@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/app_domain.dart';
 import '../domain/geo.dart';
+import '../domain/herd.dart';
 import '../domain/phrases.dart';
 import '../domain/place.dart';
 import '../domain/protocol.dart';
@@ -62,6 +63,9 @@ class AppStore extends ChangeNotifier {
   int retentionDays = 30;
   String trustedContact = '';
 
+  /// Troupeaux du compte, gardés pour un usage hors ligne.
+  List<Herd> herds = const [];
+
   /// Domaine choisi à l'entrée ; nul au tout premier lancement.
   AppDomain? domain;
 
@@ -88,6 +92,7 @@ class AppStore extends ChangeNotifier {
     retentionDays = int.tryParse(settings['retention'] ?? '') ?? 30;
     trustedContact = settings['contact'] ?? '';
     domain = AppDomain.tryParse(settings['domain']);
+    herds = _decodeHerds(settings['herds']);
     _domainDirty = settings['domain_dirty'] == '1';
     _setLandmarks(_decodeLandmarks(settings['landmarks']));
     await _purge();
@@ -211,6 +216,8 @@ class AppStore extends ChangeNotifier {
     syncState = SyncState.signedOut;
     _alertsPrimed = false;
     await db.clearAccountData();
+    herds = const [];
+    await db.saveSetting('herds', '[]');
     await _reloadTrackers();
     alerts = await db.alerts();
     unseenAlerts = 0;
@@ -220,6 +227,7 @@ class AppStore extends ChangeNotifier {
 
   /// Applique l'état du serveur : il fait foi pour la liste des traceurs.
   Future<void> _applyRemote(List<RemoteTracker> remote) async {
+    await _refreshHerds();
     // Un traceur adopté a des positions en attente : on relance tout de
     // suite un envoi plutôt que d'attendre le prochain tour.
     final adopted = await _adoptLocalTrackers();
@@ -491,6 +499,130 @@ class AppStore extends ChangeNotifier {
         t.id == tracker.id ? t.copyWith(theftWatch: () => kept) : t,
     ];
     notifyListeners();
+  }
+
+  // -------------------------------------------------------------- troupeaux
+
+  Herd? herdById(String id) => herds.where((h) => h.id == id).firstOrNull;
+
+  List<Tracker> collarsOf(Herd herd) => [
+    for (final t in trackers)
+      if (t.herdId == herd.id) t,
+  ];
+
+  /// Colliers que l'utilisateur peut ranger dans un troupeau : les siens.
+  List<Tracker> get ownCollars => [
+    for (final t in trackers)
+      if (t.isOwner && isServerId(t.id)) t,
+  ];
+
+  ToppApi get _accountApi {
+    final backend = this.backend;
+    if (backend == null || needsSignIn) {
+      throw const ApiException(403, 'Les troupeaux demandent d’être connecté.');
+    }
+    return backend.api;
+  }
+
+  bool get hasAccount => backend != null && !needsSignIn;
+
+  Future<Herd> saveHerd(HerdDraft draft, {Herd? replacing}) async {
+    final herd = replacing == null
+        ? await _accountApi.createHerd(draft)
+        : await _accountApi.updateHerd(replacing.id, draft);
+    await _setHerds([
+      for (final h in herds)
+        if (h.id != herd.id) h,
+      herd,
+    ]);
+    return herd;
+  }
+
+  Future<void> deleteHerd(Herd herd) async {
+    await _accountApi.deleteHerd(herd.id);
+    await _setHerds([
+      for (final h in herds)
+        if (h.id != herd.id) h,
+    ]);
+    await _setHerdOf({for (final id in herd.trackerIds) id: null});
+  }
+
+  Future<Herd> setHerdCollars(Herd herd, List<String> trackerIds) async {
+    final updated = await _accountApi.setHerdCollars(herd.id, trackerIds);
+    await _setHerds([
+      for (final h in herds)
+        if (h.id == herd.id)
+          updated
+        else
+          Herd(
+            id: h.id,
+            name: h.name,
+            species: h.species,
+            headCount: h.headCount,
+            isolationM: h.isolationM,
+            isOwner: h.isOwner,
+            trackerIds: [
+              for (final id in h.trackerIds)
+                if (!trackerIds.contains(id)) id,
+            ],
+          ),
+    ]);
+    await _setHerdOf({
+      for (final id in herd.trackerIds) id: null,
+      for (final id in trackerIds) id: herd.id,
+    });
+    unawaited(syncNow());
+    return updated;
+  }
+
+  /// Applique à tout le troupeau les réglages d'un collier ; la
+  /// synchronisation rapporte ensuite zones et réglages copiés.
+  Future<int> copyHerdSettings(Herd herd, Tracker from) async {
+    final updated = await _accountApi.copyHerdSettings(herd.id, from.id);
+    await syncNow();
+    return updated;
+  }
+
+  Future<void> _refreshHerds() async {
+    final backend = this.backend;
+    if (backend == null || needsSignIn) return;
+    try {
+      await _setHerds(await backend.api.herds());
+    } on ApiException catch (e) {
+      debugPrint('Troupeaux non relus : ${e.message}');
+    }
+  }
+
+  Future<void> _setHerds(List<Herd> value) async {
+    herds = List.unmodifiable(value);
+    notifyListeners();
+    await db.saveSetting(
+      'herds',
+      jsonEncode([for (final h in herds) h.toJson()]),
+    );
+  }
+
+  Future<void> _setHerdOf(Map<String, String?> herdOf) async {
+    trackers = [
+      for (final t in trackers)
+        if (herdOf.containsKey(t.id))
+          t.copyWith(herdId: () => herdOf[t.id])
+        else
+          t,
+    ];
+    notifyListeners();
+  }
+
+  static List<Herd> _decodeHerds(String? source) {
+    if (source == null) return const [];
+    try {
+      return [
+        for (final item in jsonDecode(source) as List<dynamic>)
+          ?Herd.fromJson(item),
+      ];
+    } on Object {
+      return const [];
+    }
   }
 
   Future<void> _setZones(String trackerId, List<Zone> zones) async {

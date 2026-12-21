@@ -4,8 +4,10 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
+import '../../domain/app_domain.dart';
 import '../../domain/place.dart';
 import '../../domain/tracker.dart';
+import '../herds/herds_page.dart';
 
 /// Au-delà, la position est signalée comme ancienne.
 const staleAfter = Duration(minutes: 10);
@@ -42,9 +44,28 @@ class TrackerList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       children: [
         const SheetHandle(),
-        Text(
-          needle.isEmpty ? store.activeDomain.listTitle : 'Résultats',
-          style: theme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                needle.isEmpty ? store.activeDomain.listTitle : 'Résultats',
+                style: theme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            // En élevage, l'inventaire par troupeau est à portée de main.
+            if (needle.isEmpty &&
+                store.activeDomain == AppDomain.elevage &&
+                store.hasAccount)
+              TextButton.icon(
+                icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                label: const Text('Inventaire'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => HerdsPage(store: store),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         if (store.trackers.isEmpty && needle.isEmpty)

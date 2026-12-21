@@ -47,6 +47,7 @@ class Tracker {
     this.zones = const [],
     this.nightWatch,
     this.theftWatch,
+    this.herdId,
   });
 
   final String id;
@@ -77,6 +78,9 @@ class Tracker {
   /// Protection contre le vol (compte uniquement).
   final TheftWatch? theftWatch;
 
+  /// Troupeau dont ce collier est une sentinelle.
+  final String? herdId;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -89,6 +93,7 @@ class Tracker {
     List<Zone>? zones,
     NightWatch? Function()? nightWatch,
     TheftWatch? Function()? theftWatch,
+    String? Function()? herdId,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -102,6 +107,7 @@ class Tracker {
     zones: zones ?? this.zones,
     nightWatch: nightWatch == null ? this.nightWatch : nightWatch(),
     theftWatch: theftWatch == null ? this.theftWatch : theftWatch(),
+    herdId: herdId == null ? this.herdId : herdId(),
   );
 }
 
@@ -142,6 +148,7 @@ enum AlertKind {
   speeding,
   silent,
   lowBattery,
+  isolated,
 }
 
 /// Gravité, pour ne pas tout mettre au même niveau.
@@ -163,7 +170,8 @@ extension AlertKindSeverity on AlertKind {
     AlertKind.leftZone ||
     AlertKind.enteredZone ||
     AlertKind.notReturned ||
-    AlertKind.silent => AlertSeverity.warning,
+    AlertKind.silent ||
+    AlertKind.isolated => AlertSeverity.warning,
     AlertKind.lowBattery => AlertSeverity.info,
   };
 }
