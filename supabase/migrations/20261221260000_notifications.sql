@@ -7,7 +7,7 @@
 
 do $$
 begin
-  create extension if not exists pg_net;
+  create extension if not exists pg_net with schema extensions;
 exception when others then
   raise notice 'pg_net indisponible : notifications désactivées (%).', sqlerrm;
 end
