@@ -1,0 +1,18 @@
+# Lancement sur un serveur : `docker compose up -d --build`
+# DATABASE_URL se met dans un fichier .env à côté (jamais dans le dépôt).
+services:
+  gateway:
+    build: .
+    image: topp-gateway
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL manquant dans .env}
+    ports:
+      - "5023:5023" # GT06 / Concox
+      - "5013:5013" # H02 / SinoTrack
+      - "5015:5015" # JT/T 808
+      - "5027:5027" # Teltonika
+      - "127.0.0.1:8080:8080" # santé, visible seulement depuis le serveur
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
