@@ -150,6 +150,11 @@ void main() {
     expect(find.text('En panne sur la route ?'), findsNothing);
     expect(find.text('Entretien et démarches'), findsNothing);
     // L'achat et la pose de traceurs restent proposés à tous.
+    await tester.scrollUntilVisible(
+      find.text('Faire poser un boîtier'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Traceur moto'), findsOneWidget);
     expect(find.text('Faire poser un boîtier'), findsOneWidget);
 
