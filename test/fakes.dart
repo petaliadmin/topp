@@ -59,6 +59,7 @@ class FakeApiServer {
       'geofence': null,
       'returnBy': null,
       'zones': <Map<String, dynamic>>[],
+      'nightWatch': null,
     };
     return id;
   }
@@ -162,6 +163,12 @@ class FakeApiServer {
           return http.Response('', 204);
         case ('return', 'PUT'):
           tracker['returnBy'] = body['returnBy'];
+          return http.Response('', 204);
+        case ('night-watch', 'PUT'):
+          tracker['nightWatch'] = body;
+          return http.Response('', 204);
+        case ('night-watch', 'DELETE'):
+          tracker['nightWatch'] = null;
           return http.Response('', 204);
         case ('zones', 'POST'):
           final zones = (tracker['zones'] as List).cast<Map<String, dynamic>>();

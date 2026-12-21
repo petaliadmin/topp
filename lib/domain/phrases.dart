@@ -37,6 +37,12 @@ Phrase alertPhrase(Tracker tracker, AlertKind kind, {String? zone}) =>
     wolof: 'Dimbali ma! ${tracker.type.wolof}.',
     french: 'Appel au secours : ${tracker.name}.',
   ),
+  AlertKind.nightMovement => Phrase(
+    wolof:
+        '${tracker.type.wolof} dafa${tracker.type.plural ? ' ñu' : ''} '
+        'yëngu ci guddi gi.',
+    french: '${tracker.name} se déplace pendant la nuit.',
+  ),
   AlertKind.notReturned => Phrase(
     wolof:
         '${tracker.type.wolof} dellusiwul${tracker.type.plural ? ' ñu' : ''} '

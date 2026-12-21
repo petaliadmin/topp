@@ -203,6 +203,38 @@ void main() {
     expect(store.byId(herd)!.zones, isEmpty);
   });
 
+  test('surveillance de nuit : réglée, gardée, arrêtée ; alerte lue', () async {
+    final cow = server.addRemote(name: 'Vache Ndaga', type: 'animal');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    await store.setNightWatch(store.byId(cow)!, NightWatch.standard);
+    expect(server.trackers[cow]!['nightWatch'], {
+      'from': '20:00',
+      'until': '06:00',
+      'distanceM': 300,
+    });
+
+    // Le serveur fait foi à la synchronisation suivante, et ça reste après
+    // redémarrage.
+    await store.syncNow();
+    await settle();
+    final again = AppStore(db: db, places: const PlaceIndex([]));
+    await again.load();
+    expect(again.byId(cow)!.nightWatch?.distanceM, 300);
+    again.dispose();
+
+    server.addAlert(cow, 'night_movement');
+    await store.syncNow();
+    await settle();
+    expect(store.alerts.first.kind, AlertKind.nightMovement);
+
+    await store.setNightWatch(store.byId(cow)!, null);
+    expect(server.trackers[cow]!['nightWatch'], isNull);
+    expect(store.byId(cow)!.nightWatch, isNull);
+  });
+
   test('un lecteur voit les zones sans pouvoir les changer', () async {
     final herd = server.addRemote(name: 'Troupeau prêté', role: 'viewer');
     server.zonesOf(herd).add({

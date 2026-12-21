@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/clock.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
@@ -40,9 +41,15 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
     text: widget.zone?.name ?? _defaultName(_kind),
   );
   late bool _nameTouched = widget.zone != null;
+
+  /// Enclos de nuit : la zone n'est surveillée qu'à ces heures.
+  late bool _nightOnly = widget.zone?.isScheduled ?? false;
+  late String _from = widget.zone?.activeFrom ?? '20:00';
+  late String _until = widget.zone?.activeUntil ?? '06:00';
   bool _saving = false;
 
-  String _defaultName(ZoneKind kind) => switch (kind) {
+  String _defaultName(ZoneKind kind, {bool night = false}) => switch (kind) {
+    ZoneKind.allowed when night => 'Enclos de nuit',
     ZoneKind.allowed => widget.store.activeDomain.allowedZone,
     ZoneKind.forbidden => widget.store.activeDomain.forbiddenZone,
   };
@@ -60,6 +67,9 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
       return 'Zone trop petite : écartez davantage les coins.';
     }
     if (_name.text.trim().isEmpty) return 'Donnez un nom à la zone.';
+    if (_nightOnly && _from == _until) {
+      return 'Le début et la fin doivent être différents.';
+    }
     return null;
   }
 
@@ -75,7 +85,12 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
 
   void _setKind(ZoneKind kind) => setState(() {
     _kind = kind;
-    if (!_nameTouched) _name.text = _defaultName(kind);
+    if (!_nameTouched) _name.text = _defaultName(kind, night: _nightOnly);
+  });
+
+  void _setNightOnly(bool value) => setState(() {
+    _nightOnly = value;
+    if (!_nameTouched) _name.text = _defaultName(_kind, night: value);
   });
 
   Future<void> _save() async {
@@ -83,7 +98,13 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
     try {
       await widget.store.saveZone(
         widget.tracker,
-        ZoneDraft(name: _name.text, kind: _kind, points: _points),
+        ZoneDraft(
+          name: _name.text,
+          kind: _kind,
+          points: _points,
+          activeFrom: _nightOnly ? _from : null,
+          activeUntil: _nightOnly ? _until : null,
+        ),
         replacing: widget.zone,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -234,7 +255,23 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                         : 'Alerte s’il y entre.',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
-                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Seulement à certaines heures'),
+                    subtitle: const Text('Enclos de nuit, par exemple'),
+                    value: _nightOnly,
+                    onChanged: _setNightOnly,
+                  ),
+                  if (_nightOnly)
+                    HourRange(
+                      from: _from,
+                      until: _until,
+                      onChanged: (from, until) => setState(() {
+                        _from = from;
+                        _until = until;
+                      }),
+                    ),
                   TextField(
                     controller: _name,
                     maxLength: 40,

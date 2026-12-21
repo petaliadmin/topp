@@ -64,6 +64,16 @@ void main() {
     expect(find.widgetWithText(TextField, 'Champ interdit'), findsOneWidget);
     expect(find.text('Alerte s’il y entre.'), findsOneWidget);
 
+    // Enclos de nuit : le nom proposé suit, les heures apparaissent.
+    await tester.tap(find.text('Pâturage').first);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Seulement à certaines heures'));
+    await tester.tap(find.text('Seulement à certaines heures'));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'Enclos de nuit'), findsOneWidget);
+    expect(find.text('20 h'), findsOneWidget);
+    expect(find.text('6 h'), findsOneWidget);
+
     await tester.tap(find.byTooltip('Annuler le dernier point'));
     await tester.pump();
     expect(find.textContaining('2/3'), findsOneWidget);

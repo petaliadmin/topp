@@ -45,6 +45,7 @@ class Tracker {
     this.fence,
     this.returnBy,
     this.zones = const [],
+    this.nightWatch,
   });
 
   final String id;
@@ -69,6 +70,9 @@ class Tracker {
   /// Zones surveillées par le serveur (compte uniquement).
   final List<Zone> zones;
 
+  /// Surveillance des déplacements de nuit (compte uniquement).
+  final NightWatch? nightWatch;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -79,6 +83,7 @@ class Tracker {
     GeoFence? Function()? fence,
     DateTime? Function()? returnBy,
     List<Zone>? zones,
+    NightWatch? Function()? nightWatch,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -90,6 +95,7 @@ class Tracker {
     fence: fence == null ? this.fence : fence(),
     returnBy: returnBy == null ? this.returnBy : returnBy(),
     zones: zones ?? this.zones,
+    nightWatch: nightWatch == null ? this.nightWatch : nightWatch(),
   );
 }
 
@@ -121,7 +127,7 @@ class Fix {
       !(lat == 0 && lng == 0);
 }
 
-enum AlertKind { leftZone, enteredZone, sos, notReturned }
+enum AlertKind { leftZone, enteredZone, sos, notReturned, nightMovement }
 
 class TrackerAlert {
   const TrackerAlert({
