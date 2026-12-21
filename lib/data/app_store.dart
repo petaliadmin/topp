@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../domain/app_domain.dart';
+import '../domain/device_setup.dart';
 import '../domain/geo.dart';
 import '../domain/health.dart';
 import '../domain/herd.dart';
@@ -57,6 +58,13 @@ class AppStore extends ChangeNotifier {
   List<Tracker> trackers = const [];
   List<TrackerAlert> alerts = const [];
   final Map<String, Fix> lastFixes = {};
+
+  /// Dernière connexion de chaque boîtier, lue au serveur (non gardée).
+  final Map<String, DateTime> deviceSeen = {};
+
+  /// Réglages SMS de chaque boîtier, gardés sur ce téléphone seulement :
+  /// numéro de la puce, opérateur, fréquence et mot de passe.
+  Map<String, DeviceProfile> deviceProfiles = const {};
   final Set<String> _outside = {};
 
   /// Faux jusqu'à la première lecture des alertes du serveur : les
@@ -119,6 +127,7 @@ class AppStore extends ChangeNotifier {
     };
     _domainDirty = settings['domain_dirty'] == '1';
     _setLandmarks(_decodeLandmarks(settings['landmarks']));
+    deviceProfiles = DeviceProfile.decodeAll(settings['device_profiles']);
     await _purge();
     await _reloadTrackers();
     alerts = await db.alerts();
@@ -224,6 +233,20 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------- boîtiers
+
+  Future<void> saveDeviceProfile(String trackerId, DeviceProfile profile) async {
+    deviceProfiles = {...deviceProfiles, trackerId: profile};
+    await db.saveSetting(
+      'device_profiles',
+      DeviceProfile.encodeAll(deviceProfiles),
+    );
+    notifyListeners();
+  }
+
+  /// Relit le serveur tout de suite (écran de réglage ouvert).
+  Future<void> refreshNow() async => _sync?.syncNow();
+
   // ----------------------------------------------------------- notifications
 
   /// Enregistre ce téléphone pour recevoir les alertes application fermée.
@@ -294,6 +317,10 @@ class AppStore extends ChangeNotifier {
     syncState = SyncState.signedOut;
     _alertsPrimed = false;
     await db.clearAccountData();
+    deviceSeen.clear();
+    // Les mots de passe des boîtiers du compte quittent aussi ce téléphone.
+    deviceProfiles = const {};
+    await db.saveSetting('device_profiles', '{}');
     herds = const [];
     await db.saveSetting('herds', '[]');
     theftReports = const [];
@@ -324,6 +351,8 @@ class AppStore extends ChangeNotifier {
     for (final item in remote) {
       await db.upsertRemoteTracker(item.tracker);
       local.remove(item.tracker.id);
+      final seen = item.deviceSeenAt;
+      if (seen != null) deviceSeen[item.tracker.id] = seen;
     }
     // Supprimés ailleurs ou partage retiré. Les traceurs encore locaux
     // attendent leur adoption ; ceux tout juste adoptés sont absents de la

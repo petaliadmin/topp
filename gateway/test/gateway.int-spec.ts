@@ -16,10 +16,12 @@ describe('Passerelle et base', () => {
   const owner = randomUUID();
   const gt06Imei = `86${String(Date.now()).slice(-13)}`;
   const teltonikaImeiValue = `35${String(Date.now() + 1).slice(-13)}`;
+  const cobanImei = `35${String(Date.now() + 2).slice(-13)}`;
   const servers: Server[] = [];
   const stats: GatewayStats = { connections: 0, positions: 0 };
   let collar: string;
   let truck: string;
+  let moto: string;
 
   beforeAll(async () => {
     await pool.query('insert into auth.users (id, phone) values ($1, $2)', [owner, `2217${Date.now() % 1e8}`]);
@@ -27,6 +29,7 @@ describe('Passerelle et base', () => {
                     values ($1, $2, $3, $4, $5) returning id`;
     collar = (await pool.query<{ id: string }>(insert, ['Vache Ndaga', 'animal', 'gt06', gt06Imei, owner])).rows[0]!.id;
     truck = (await pool.query<{ id: string }>(insert, ['Camion', 'truck', 'teltonika', teltonikaImeiValue, owner])).rows[0]!.id;
+    moto = (await pool.query<{ id: string }>(insert, ['Moto Jakarta', 'moto', 'gps103', cobanImei, owner])).rows[0]!.id;
     // Pâturage autour de Dahra, confirmé dès la première position dehors.
     await pool.query(
       `insert into public.geofences (tracker_id, name, kind, area, confirmations, is_primary)
@@ -133,6 +136,36 @@ describe('Passerelle et base', () => {
     );
     expect(rows[0]).toMatchObject({ battery: 77, speed: 48 });
     expect(rows[0]!.lat).toBeCloseTo(14.6937, 4);
+    device.socket.end();
+  });
+
+  it('GPS103 : connexion notée avant le GPS, puis position rangée', async () => {
+    const port = await listen('gps103');
+    const device = await open(port);
+    device.socket.write(`##,imei:${cobanImei},A;`);
+    expect((await device.next(4)).toString()).toBe('LOAD');
+    const seen = await waitFor(async () => {
+      const { rows } = await pool.query<{ seen: Date | null }>(
+        'select device_seen_at as seen from public.trackers where id = $1',
+        [moto],
+      );
+      return rows[0]!.seen ?? undefined;
+    });
+    expect(Date.now() - seen.getTime()).toBeLessThan(60_000);
+
+    const now = new Date(Date.now() - 20_000);
+    const two = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${two(now.getUTCFullYear() % 100)}${two(now.getUTCMonth() + 1)}${two(now.getUTCDate())}${two(now.getUTCHours())}${two(now.getUTCMinutes())}${two(now.getUTCSeconds())}`;
+    const time = `${two(now.getUTCHours())}${two(now.getUTCMinutes())}${two(now.getUTCSeconds())}.000`;
+    device.socket.write(`imei:${cobanImei},tracker,${stamp},,F,${time},A,1447.4600,N,01726.6460,W,20.00,90;`);
+    const lat = await waitFor(async () => {
+      const { rows } = await pool.query<{ lat: number }>(
+        `select extensions.st_y(location::extensions.geometry) as lat from public.last_positions where tracker_id = $1`,
+        [moto],
+      );
+      return rows[0]?.lat;
+    });
+    expect(lat).toBeCloseTo(14.791, 3);
     device.socket.end();
   });
 });

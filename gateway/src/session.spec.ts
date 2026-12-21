@@ -20,6 +20,11 @@ class FakeStore implements PositionStore {
     this.saved.push(...fixes);
     return Promise.resolve(fixes.length);
   }
+  seen: string[] = [];
+  markSeen(id: string) {
+    this.seen.push(id);
+    return Promise.resolve();
+  }
   ping() {
     return Promise.resolve();
   }
@@ -45,6 +50,7 @@ describe('Session', () => {
     const { session, written } = setup(store);
     await session.receive(gt06Login('864895030123456'));
     expect(written).toHaveLength(1);
+    expect(store.seen).toEqual(['tracker-1']);
     await session.receive(gt06Location(new Date('2026-12-21T11:59:00Z'), 14.69, -17.44, 8, 45));
     expect(store.saved).toHaveLength(1);
     expect(store.saved[0]).toMatchObject({ lat: expect.closeTo(14.69, 4), lng: expect.closeTo(-17.44, 4) });

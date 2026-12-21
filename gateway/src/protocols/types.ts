@@ -1,5 +1,5 @@
 /** Protocoles reçus par la passerelle, mêmes noms que dans la base. */
-export type Protocol = 'gt06' | 'jt808' | 'h02' | 'teltonika';
+export type Protocol = 'gt06' | 'jt808' | 'h02' | 'teltonika' | 'gps103';
 
 /** Position lue dans une trame, avant tout contrôle de vraisemblance. */
 export interface DeviceFix {

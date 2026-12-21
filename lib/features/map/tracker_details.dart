@@ -11,9 +11,11 @@ import '../../data/gps_recorder.dart';
 import '../../domain/app_domain.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
+import '../../domain/protocol.dart';
 import '../../domain/theft.dart';
 import '../../domain/tracker.dart';
 import '../../domain/zone.dart';
+import '../add/device_setup_page.dart';
 import '../services/landmarks_page.dart';
 import 'live_share_sheet.dart';
 import 'today_card.dart';
@@ -95,6 +97,21 @@ class TrackerDetails extends StatelessWidget {
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
+        if (tracker.isOwner && !tracker.isThisPhone &&
+            tracker.protocol != LinkProtocol.phone)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.sms_outlined),
+              label: const Text('Régler le boîtier par SMS'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      DeviceSetupPage(store: store, tracker: tracker),
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: 8),
         if (!tracker.isOwner)
           const Text('Ce traceur est partagé avec vous en lecture seule.')

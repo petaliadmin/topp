@@ -52,24 +52,6 @@ enum LinkProtocol {
   final String hint;
   final int port;
   final IdentifierKind identifierKind;
-
-  /// SMS qui orientent le boîtier vers le serveur, avec les mots de passe
-  /// d'usine. À vérifier avec la notice : ils varient selon le micrologiciel.
-  List<String> setupSms({required String apn, required String host}) =>
-      switch (this) {
-        gt06 => ['APN,$apn#', 'SERVER,1,$host,$port,0#', 'TIMER,30,300#'],
-        h02 => ['8030000 $apn', '8040000 $host $port', '8050000 30'],
-        gps103 => [
-          'begin123456',
-          'apn123456 $apn',
-          'adminip123456 $host $port',
-          'fix030s***n123456',
-        ],
-        teltonika => [
-          '  setparam 2001:$apn;2004:$host;2005:$port;2006:0',
-        ],
-        phone || jt808 || osmand => const [],
-      };
 }
 
 /// Contrôle de Luhn : détecte la plupart des fautes de saisie d'un IMEI.

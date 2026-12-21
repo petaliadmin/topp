@@ -12,6 +12,7 @@ services:
       - "5013:5013" # H02 / SinoTrack
       - "5015:5015" # JT/T 808
       - "5027:5027" # Teltonika
+      - "5001:5001" # GPS103 / Coban TK103
       - "127.0.0.1:8080:8080" # santé, visible seulement depuis le serveur
     logging:
       driver: json-file

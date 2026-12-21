@@ -1,5 +1,6 @@
 import { createServer, Server, Socket } from 'node:net';
 import { Codec, Protocol } from './protocols/types';
+import { gps103 } from './protocols/gps103';
 import { gt06 } from './protocols/gt06';
 import { h02 } from './protocols/h02';
 import { jt808Codec } from './protocols/jt808';
@@ -14,6 +15,7 @@ export const CODECS: Record<Protocol, () => Codec> = {
   h02: () => h02,
   teltonika: teltonikaCodec,
   jt808: jt808Codec,
+  gps103: () => gps103,
 };
 
 export interface ListenerOptions {

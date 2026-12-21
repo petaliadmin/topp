@@ -479,7 +479,14 @@ Backend fakeBackend(
   FakeApiServer server,
   FakeAuth auth, {
   FakePushChannel? push,
-}) => Backend(auth: auth, api: server.api(), live: FakeLiveFeed(), push: push);
+  String? gpsServerHost,
+}) => Backend(
+  auth: auth,
+  api: server.api(),
+  live: FakeLiveFeed(),
+  push: push,
+  gpsServerHost: gpsServerHost,
+);
 
 /// Notifications simulées : jeton fixe (ou refus), messages à la demande.
 class FakePushChannel implements PushChannel {
