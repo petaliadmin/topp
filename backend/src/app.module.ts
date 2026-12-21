@@ -26,6 +26,8 @@ import { SharingController } from './sharing/sharing.controller';
 import { SharingService } from './sharing/sharing.service';
 import { TrackersController } from './trackers/trackers.controller';
 import { TrackersService } from './trackers/trackers.service';
+import { PushController } from './push/push.controller';
+import { PUSH_FETCH, PushService } from './push/push.service';
 
 @Module({
   imports: [
@@ -46,6 +48,7 @@ import { TrackersService } from './trackers/trackers.service';
     HerdsController,
     TheftController,
     HealthCareController,
+    PushController,
   ],
   providers: [
     TokenVerifier,
@@ -58,6 +61,9 @@ import { TrackersService } from './trackers/trackers.service';
     HerdsService,
     TheftService,
     HealthCareService,
+    PushService,
+    // Remplacé dans les tests par un faux Firebase.
+    { provide: PUSH_FETCH, useValue: ((input, init) => fetch(input, init)) satisfies typeof fetch },
     // L'ordre compte : on identifie l'utilisateur avant de le limiter.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserThrottlerGuard },

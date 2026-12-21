@@ -18,6 +18,7 @@ import 'api_client.dart';
 import 'app_database.dart';
 import 'backend.dart';
 import 'gps_recorder.dart';
+import 'push.dart';
 import 'sync_service.dart';
 import 'voice.dart';
 
@@ -47,6 +48,10 @@ class AppStore extends ChangeNotifier {
   final _voice = Voice();
   SyncService? _sync;
   StreamSubscription<bool>? _authSubscription;
+
+  /// Notifications : jeton envoyé au compte et abonnements en cours.
+  String? _pushToken;
+  final List<StreamSubscription<Object?>> _pushSubscriptions = [];
   Timer? _pokeTimer;
 
   List<Tracker> trackers = const [];
@@ -169,6 +174,7 @@ class AppStore extends ChangeNotifier {
     );
     sync.start();
     unawaited(_reconcileDomain(backend.api));
+    unawaited(_startPush(backend));
     // Une position change sur le serveur : on relit, au plus toutes les 2 s.
     backend.live.start(() {
       _pokeTimer ??= Timer(const Duration(seconds: 2), () {
@@ -218,8 +224,53 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  // ----------------------------------------------------------- notifications
+
+  /// Enregistre ce téléphone pour recevoir les alertes application fermée.
+  /// Sans réseau, la tentative suivante a lieu au prochain démarrage.
+  Future<void> _startPush(Backend backend) async {
+    final push = backend.push;
+    if (push == null || _pushSubscriptions.isNotEmpty) return;
+    _pushSubscriptions
+      ..add(
+        push.tokenRefreshes.listen(
+          (token) => unawaited(_sendPushToken(backend.api, push, token)),
+        ),
+      )
+      // Alerte reçue app ouverte : on relit tout de suite le serveur.
+      ..add(push.foregroundMessages.listen((_) => unawaited(_sync?.syncNow())));
+    final token = await push.token();
+    if (token != null) await _sendPushToken(backend.api, push, token);
+  }
+
+  Future<void> _sendPushToken(
+    ToppApi api,
+    PushChannel push,
+    String token,
+  ) async {
+    if (_sync == null) return; // Déconnecté entre-temps.
+    try {
+      await api.registerDevice(token, push.platform);
+      _pushToken = token;
+    } on ApiException catch (e) {
+      debugPrint('Téléphone non enregistré pour les alertes : ${e.message}');
+    }
+  }
+
   /// Déconnexion : tout ce qui appartient au compte quitte ce téléphone.
   Future<void> signOut() async {
+    // Avant de perdre la session : ce téléphone ne doit plus rien recevoir.
+    final token = _pushToken;
+    final api = backend?.api;
+    if (token != null && api != null) {
+      try {
+        await api
+            .unregisterDevice(token)
+            .timeout(const Duration(seconds: 5));
+      } on Object catch (e) {
+        debugPrint('Désinscription des alertes impossible : $e');
+      }
+    }
     await backend?.auth.signOut();
     await _leaveAccount();
     notifyListeners();
@@ -232,6 +283,11 @@ class AppStore extends ChangeNotifier {
     backend?.live.stop();
     _sync?.dispose();
     _sync = null;
+    for (final subscription in _pushSubscriptions) {
+      await subscription.cancel();
+    }
+    _pushSubscriptions.clear();
+    _pushToken = null;
     syncState = SyncState.signedOut;
     _alertsPrimed = false;
     await db.clearAccountData();
@@ -1065,6 +1121,9 @@ class AppStore extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(_authSubscription?.cancel());
+    for (final subscription in _pushSubscriptions) {
+      unawaited(subscription.cancel());
+    }
     _pokeTimer?.cancel();
     backend?.live.stop();
     _sync?.dispose();

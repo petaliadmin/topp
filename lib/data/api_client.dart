@@ -372,6 +372,16 @@ class ToppApi {
 
   Future<void> stopCommunityWatch() => _send('DELETE', '/community/watch');
 
+  /// Ce téléphone recevra les alertes, même application fermée.
+  Future<void> registerDevice(String token, String platform) => _send(
+    'PUT',
+    '/me/devices',
+    body: {'token': token, 'platform': platform},
+  );
+
+  Future<void> unregisterDevice(String token) =>
+      _send('DELETE', '/me/devices/${Uri.encodeComponent(token)}');
+
   Future<List<CommunityAlert>> communityAlerts() async {
     final body = await _send('GET', '/community/alerts');
     return [

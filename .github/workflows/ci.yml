@@ -58,6 +58,10 @@ jobs:
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           --dart-define=API_URL=${{ vars.API_URL }}
           --dart-define=GPS_SERVER_HOST=${{ vars.GPS_SERVER_HOST }}
+          --dart-define=FIREBASE_API_KEY=${{ vars.FIREBASE_API_KEY }}
+          --dart-define=FIREBASE_APP_ID=${{ vars.FIREBASE_APP_ID }}
+          --dart-define=FIREBASE_SENDER_ID=${{ vars.FIREBASE_SENDER_ID }}
+          --dart-define=FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: topp-apk
