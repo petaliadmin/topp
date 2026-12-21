@@ -196,11 +196,14 @@ void main() {
     expect(again.byId(herd)!.zones.single.isPolygon, isTrue);
     again.dispose();
 
+    server.addAlert(herd, 'arrived', zoneName: 'Parc de nuit');
     server.addAlert(herd, 'entered_zone', zoneName: 'Champ de Modou');
     await store.syncNow();
     await settle();
     expect(store.alerts.first.kind, AlertKind.enteredZone);
     expect(store.alerts.first.zoneName, 'Champ de Modou');
+    expect(store.alerts[1].kind, AlertKind.arrived);
+    expect(store.alerts[1].kind.severity, AlertSeverity.info);
 
     await store.deleteZone(store.byId(herd)!, zone);
     expect(server.zonesOf(herd), isEmpty);

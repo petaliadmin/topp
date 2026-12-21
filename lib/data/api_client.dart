@@ -620,6 +620,7 @@ class ToppApi {
     'low_battery': AlertKind.lowBattery,
     'isolated': AlertKind.isolated,
     'immobile': AlertKind.immobile,
+    'arrived': AlertKind.arrived,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };

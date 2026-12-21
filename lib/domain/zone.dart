@@ -21,6 +21,7 @@ class Zone {
     this.confirmations = 2,
     this.activeFrom,
     this.activeUntil,
+    this.notifyArrival = false,
   });
 
   final String id;
@@ -48,6 +49,9 @@ class Zone {
   final String? activeUntil;
 
   bool get isScheduled => activeFrom != null && activeUntil != null;
+
+  /// Zone autorisée : prévenir aussi à l'arrivée (maison, école, quai).
+  final bool notifyArrival;
 
   bool get isPolygon => points.length >= 3;
 
@@ -93,6 +97,7 @@ class Zone {
         confirmations: (map['confirmations'] as num?)?.toInt() ?? 2,
         activeFrom: map['activeFrom'] as String?,
         activeUntil: map['activeUntil'] as String?,
+        notifyArrival: map['notifyArrival'] == true,
       );
     }
     return null;
@@ -115,6 +120,7 @@ class Zone {
     'confirmations': confirmations,
     'activeFrom': activeFrom,
     'activeUntil': activeUntil,
+    'notifyArrival': notifyArrival,
   };
 }
 
@@ -126,6 +132,7 @@ class ZoneDraft {
     required this.points,
     this.activeFrom,
     this.activeUntil,
+    this.notifyArrival = false,
   });
 
   final String name;
@@ -133,6 +140,7 @@ class ZoneDraft {
   final List<ZonePoint> points;
   final String? activeFrom;
   final String? activeUntil;
+  final bool notifyArrival;
 
   Map<String, Object?> toJson() => {
     'name': name.trim(),
@@ -144,6 +152,7 @@ class ZoneDraft {
       'activeFrom': activeFrom,
       'activeUntil': activeUntil,
     },
+    if (kind == ZoneKind.allowed && notifyArrival) 'notifyArrival': true,
   };
 }
 

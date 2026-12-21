@@ -8,6 +8,7 @@ import '../../domain/app_domain.dart';
 import '../../domain/place.dart';
 import '../../domain/tracker.dart';
 import '../herds/herds_page.dart';
+import 'today_card.dart';
 
 /// Au-delà, la position est signalée comme ancienne.
 const staleAfter = Duration(minutes: 10);
@@ -67,6 +68,12 @@ class TrackerList extends StatelessWidget {
               ),
           ],
         ),
+        if (needle.isEmpty)
+          if (fleetSummary(store) case final summary?)
+            Text(
+              summary,
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
         const SizedBox(height: 8),
         if (store.trackers.isEmpty && needle.isEmpty)
           Padding(

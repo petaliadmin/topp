@@ -16,6 +16,7 @@ import '../../domain/tracker.dart';
 import '../../domain/zone.dart';
 import '../services/landmarks_page.dart';
 import 'live_share_sheet.dart';
+import 'today_card.dart';
 import 'tracker_list.dart';
 import 'zone_editor_page.dart';
 
@@ -58,6 +59,17 @@ class TrackerDetails extends StatelessWidget {
           const SizedBox(height: 16),
           _buildFacts(fix),
           if (track.length > 1) ..._buildTrack(),
+          if (store.hasZones(tracker) || track.length > 1)
+            TodayCard(store: store, tracker: tracker, track: track),
+          if (tracker.type == TrackerType.person)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Suivi avec l’accord de cette personne. Elle voit qu’elle est '
+                'suivie et peut arrêter depuis son téléphone.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
           const SectionTitle('Sécurité'),
           if (store.isLocalOnly || tracker.isOwner)
             _FenceEditor(store: store, tracker: tracker, fix: fix)

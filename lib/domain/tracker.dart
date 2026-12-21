@@ -162,6 +162,7 @@ enum AlertKind {
   lowBattery,
   isolated,
   immobile,
+  arrived,
 }
 
 /// Gravité, pour ne pas tout mettre au même niveau.
@@ -186,7 +187,7 @@ extension AlertKindSeverity on AlertKind {
     AlertKind.silent ||
     AlertKind.isolated ||
     AlertKind.immobile => AlertSeverity.warning,
-    AlertKind.lowBattery => AlertSeverity.info,
+    AlertKind.lowBattery || AlertKind.arrived => AlertSeverity.info,
   };
 }
 
