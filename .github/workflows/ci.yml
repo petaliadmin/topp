@@ -51,12 +51,15 @@ jobs:
           git -c user.name=topp-ci -c user.email=ci@users.noreply.github.com commit -qm "Captures de ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" captures
       - name: Compiler l'APK
-        # Sans ces variables du dépôt, l'APK fonctionne en mode local.
+        # Adresses et clé publiable du projet en production : publiques par
+        # nature (livrées dans l'application ; l'accès aux données est protégé
+        # par les règles de la base). Une variable du dépôt les remplace.
+        # Ne jamais mettre ici une clé secrète (service_role, sb_secret_…).
         run: >
           flutter build apk --release --split-per-abi
-          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-          --dart-define=API_URL=${{ vars.API_URL }}
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL || 'https://zrzhoifhxsrjhywnoagp.supabase.co' }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_bhuO5D3ksCy8-w7zk_DGqg_dW713rWg' }}
+          --dart-define=API_URL=${{ vars.API_URL || 'https://topp-api.vercel.app' }}
           --dart-define=GPS_SERVER_HOST=${{ vars.GPS_SERVER_HOST }}
           --dart-define=FIREBASE_API_KEY=${{ vars.FIREBASE_API_KEY }}
           --dart-define=FIREBASE_APP_ID=${{ vars.FIREBASE_APP_ID }}
