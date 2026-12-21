@@ -10,6 +10,7 @@ import '../domain/phrases.dart';
 import '../domain/place.dart';
 import '../domain/protocol.dart';
 import '../domain/tracker.dart';
+import '../domain/zone.dart';
 import 'api_client.dart';
 import 'app_database.dart';
 import 'backend.dart';
@@ -306,6 +307,7 @@ class AppStore extends ChangeNotifier {
         trackerId: item.trackerId,
         kind: item.kind,
         time: item.time,
+        zoneName: item.zoneName,
         place: lat == null || lng == null
             ? 'lieu inconnu'
             : places.describe(lat, lng),
@@ -321,7 +323,12 @@ class AppStore extends ChangeNotifier {
       final newest = fresh.first;
       final tracker = byId(newest.trackerId);
       if (tracker != null) {
-        unawaited(_voice.speak(alertPhrase(tracker, newest.kind), language));
+        unawaited(
+          _voice.speak(
+            alertPhrase(tracker, newest.kind, zone: newest.zoneName),
+            language,
+          ),
+        );
       }
     }
     notifyListeners();
@@ -430,6 +437,46 @@ class AppStore extends ChangeNotifier {
 
   bool canShareLive(Tracker tracker) =>
       tracker.isOwner && _apiFor(tracker) != null;
+
+  // -------------------------------------------------------------- zones
+
+  /// Les zones dessinées vivent sur le serveur, qui les surveille même
+  /// téléphone éteint : il faut un compte.
+  bool hasZones(Tracker tracker) => _apiFor(tracker) != null;
+
+  bool canEditZones(Tracker tracker) =>
+      tracker.isOwner && _apiFor(tracker) != null;
+
+  /// Lève [ApiException] avec un message montrable (forme refusée…).
+  Future<Zone> saveZone(Tracker tracker, ZoneDraft draft, {Zone? replacing}) async {
+    final api = _requireApi(tracker);
+    final zone = replacing == null
+        ? await api.createZone(tracker.id, draft)
+        : await api.updateZone(replacing.id, draft);
+    await _setZones(tracker.id, [
+      for (final z in byId(tracker.id)?.zones ?? const <Zone>[])
+        if (z.id != zone.id) z,
+      zone,
+    ]);
+    return zone;
+  }
+
+  Future<void> deleteZone(Tracker tracker, Zone zone) async {
+    await _requireApi(tracker).deleteZone(zone.id);
+    await _setZones(tracker.id, [
+      for (final z in byId(tracker.id)?.zones ?? const <Zone>[])
+        if (z.id != zone.id) z,
+    ]);
+  }
+
+  Future<void> _setZones(String trackerId, List<Zone> zones) async {
+    await db.saveZones(trackerId, zones);
+    trackers = [
+      for (final t in trackers)
+        t.id == trackerId ? t.copyWith(zones: zones) : t,
+    ];
+    notifyListeners();
+  }
 
   // ------------------------------------------------------- suivi en direct
 

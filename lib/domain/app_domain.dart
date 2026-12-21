@@ -21,6 +21,8 @@ enum AppDomain {
         'Aucun troupeau suivi pour l’instant. Le téléphone du berger suffit '
         'pour commencer ; un collier GPS viendra ensuite.',
     nameHint: 'Troupeau de Modou',
+    allowedZone: 'Pâturage',
+    forbiddenZone: 'Champ interdit',
   ),
   peche(
     label: 'Pêche',
@@ -33,6 +35,8 @@ enum AppDomain {
         'Aucune pirogue suivie. Le téléphone d’un pêcheur à bord suffit '
         'pour commencer.',
     nameHint: 'Pirogue Yaay Fatou',
+    allowedZone: 'Zone de pêche',
+    forbiddenZone: 'Zone interdite',
   ),
   famille(
     label: 'Famille',
@@ -45,6 +49,8 @@ enum AppDomain {
         'Personne n’est suivi pour l’instant. Chaque proche doit être '
         'informé et d’accord.',
     nameHint: 'Awa',
+    allowedZone: 'Lieu sûr',
+    forbiddenZone: 'Lieu à éviter',
   ),
   transport(
     label: 'Transport et flotte',
@@ -63,6 +69,8 @@ enum AppDomain {
         'Aucun véhicule suivi. Commencez par suivre ce téléphone : c’est '
         'gratuit et sans matériel.',
     nameHint: 'Jakarta de Modou',
+    allowedZone: 'Zone de travail',
+    forbiddenZone: 'Zone interdite',
   ),
   agriculture(
     label: 'Agriculture',
@@ -80,6 +88,8 @@ enum AppDomain {
         'Rien n’est suivi pour l’instant. Commencez par un tracteur ou le '
         'téléphone d’un chef d’équipe.',
     nameHint: 'Tracteur du champ nord',
+    allowedZone: 'Parcelle',
+    forbiddenZone: 'Zone interdite',
   );
 
   const AppDomain({
@@ -91,6 +101,8 @@ enum AppDomain {
     required this.addLabel,
     required this.emptyText,
     required this.nameHint,
+    required this.allowedZone,
+    required this.forbiddenZone,
   });
 
   final String label;
@@ -105,6 +117,12 @@ enum AppDomain {
   final String addLabel;
   final String emptyText;
   final String nameHint;
+
+  /// Nom d'une zone autorisée (alerte à la sortie) dans ce domaine.
+  final String allowedZone;
+
+  /// Nom d'une zone interdite (alerte à l'entrée) dans ce domaine.
+  final String forbiddenZone;
 
   TrackerType get defaultType => types.first;
 

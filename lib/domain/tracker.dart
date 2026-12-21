@@ -1,4 +1,5 @@
 import 'protocol.dart';
+import 'zone.dart';
 
 /// Ce que l'on suit. Les textes wolof doivent être relus par un locuteur natif.
 enum TrackerType {
@@ -43,6 +44,7 @@ class Tracker {
     this.isOwner = true,
     this.fence,
     this.returnBy,
+    this.zones = const [],
   });
 
   final String id;
@@ -64,6 +66,9 @@ class Tracker {
   /// de sa zone, le serveur lève une alerte.
   final DateTime? returnBy;
 
+  /// Zones surveillées par le serveur (compte uniquement).
+  final List<Zone> zones;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -73,6 +78,7 @@ class Tracker {
     bool? isThisPhone,
     GeoFence? Function()? fence,
     DateTime? Function()? returnBy,
+    List<Zone>? zones,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -83,6 +89,7 @@ class Tracker {
     isOwner: isOwner,
     fence: fence == null ? this.fence : fence(),
     returnBy: returnBy == null ? this.returnBy : returnBy(),
+    zones: zones ?? this.zones,
   );
 }
 
@@ -114,7 +121,7 @@ class Fix {
       !(lat == 0 && lng == 0);
 }
 
-enum AlertKind { leftZone, sos, notReturned }
+enum AlertKind { leftZone, enteredZone, sos, notReturned }
 
 class TrackerAlert {
   const TrackerAlert({
@@ -123,7 +130,11 @@ class TrackerAlert {
     required this.time,
     required this.place,
     this.serverId,
+    this.zoneName,
   });
+
+  /// Zone concernée, quand elle a un nom (« Champ de Modou »).
+  final String? zoneName;
 
   /// Numéro de l'alerte sur le serveur ; nul pour une alerte levée hors
   /// compte, sur ce téléphone.

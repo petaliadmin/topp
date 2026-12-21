@@ -30,8 +30,8 @@ class AlertsPage extends StatelessWidget {
           const SoftCard(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Tout va bien.\nLes sorties de zone et les appels au secours '
-              's’afficheront ici.',
+              'Tout va bien.\nLes sorties et entrées de zone et les appels '
+              'au secours s’afficheront ici.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -41,18 +41,24 @@ class AlertsPage extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: IconTile(icon: tracker.type.icon),
               title: Text(
-                alertPhrase(tracker, alert.kind).inLanguage(store.language),
+                alertPhrase(
+                  tracker,
+                  alert.kind,
+                  zone: alert.zoneName,
+                ).inLanguage(store.language),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                '${alertPhrase(tracker, alert.kind).french}\n'
+                '${alertPhrase(tracker, alert.kind, zone: alert.zoneName).french}\n'
                 '${formatAge(alert.time, DateTime.now())}, ${alert.place}',
               ),
               isThreeLine: true,
               trailing: IconButton(
                 tooltip: 'Écouter l’alerte',
                 icon: const Icon(Icons.volume_up_outlined),
-                onPressed: () => store.speak(alertPhrase(tracker, alert.kind)),
+                onPressed: () => store.speak(
+                  alertPhrase(tracker, alert.kind, zone: alert.zoneName),
+                ),
               ),
             ),
       ],

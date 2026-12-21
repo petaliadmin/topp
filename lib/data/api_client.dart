@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../domain/app_domain.dart';
 import '../domain/protocol.dart';
 import '../domain/tracker.dart';
+import '../domain/zone.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
@@ -51,6 +52,7 @@ class RemoteAlert {
     required this.time,
     this.lat,
     this.lng,
+    this.zoneName,
   });
 
   final int id;
@@ -59,6 +61,7 @@ class RemoteAlert {
   final DateTime time;
   final double? lat;
   final double? lng;
+  final String? zoneName;
 }
 
 /// Lien de suivi en direct. [url] n'est connu qu'à la création : le
@@ -228,6 +231,27 @@ class ToppApi {
     }
   }
 
+  Future<Zone> createZone(String trackerId, ZoneDraft draft) async =>
+      _zone(
+        await _send('POST', '/trackers/$trackerId/zones', body: draft.toJson()),
+      );
+
+  Future<Zone> updateZone(String zoneId, ZoneDraft draft) async =>
+      _zone(await _send('PUT', '/zones/$zoneId', body: draft.toJson()));
+
+  /// Une zone déjà supprimée n'est pas une erreur.
+  Future<void> deleteZone(String zoneId) async {
+    try {
+      await _send('DELETE', '/zones/$zoneId');
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+    }
+  }
+
+  static Zone _zone(Object? body) =>
+      Zone.fromJson(body) ??
+      (throw const ApiException(500, 'Réponse du serveur illisible.'));
+
   Future<List<Fix>> history(String trackerId, DateTime since) async {
     final body = await _send(
       'GET',
@@ -343,6 +367,10 @@ class ToppApi {
           identifier: identifier,
           isOwner: role == 'owner',
           fence: _parseFence(map['geofence']),
+          zones: [
+            for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
+              ?Zone.fromJson(zone),
+          ],
           returnBy: switch (map['returnBy']) {
             final String value => DateTime.tryParse(value)?.toUtc(),
             _ => null,
@@ -371,6 +399,7 @@ class ToppApi {
 
   static const _alertKinds = {
     'left_zone': AlertKind.leftZone,
+    'entered_zone': AlertKind.enteredZone,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };
@@ -396,6 +425,7 @@ class ToppApi {
         time: time.toUtc(),
         lat: placed ? lat : null,
         lng: placed ? lng : null,
+        zoneName: map['zoneName'] as String?,
       );
     }
     return null;

@@ -6,6 +6,7 @@ import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
+import 'package:topp/domain/zone.dart';
 
 import 'fakes.dart';
 
@@ -160,6 +161,68 @@ void main() {
     expect(await store.shareLinks(store.byId(boat)!), hasLength(1));
     await store.revokeShareLink(store.byId(boat)!, link);
     expect(await store.shareLinks(store.byId(boat)!), isEmpty);
+  });
+
+  test('dessiner, garder et supprimer une zone ; alerte nommée', () async {
+    final herd = server.addRemote(name: 'Troupeau de Samba', type: 'cattle');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+    final tracker = store.byId(herd)!;
+    expect(store.canEditZones(tracker), isTrue);
+
+    final zone = await store.saveZone(
+      tracker,
+      const ZoneDraft(
+        name: 'Champ de Modou',
+        kind: ZoneKind.forbidden,
+        points: [
+          (lat: 15.341, lng: -15.389),
+          (lat: 15.341, lng: -15.384),
+          (lat: 15.346, lng: -15.384),
+        ],
+      ),
+    );
+    expect(server.zonesOf(herd).single['kind'], 'forbidden');
+    expect(store.byId(herd)!.zones.single.name, 'Champ de Modou');
+
+    // Les zones restent sur le téléphone après redémarrage.
+    final again = AppStore(db: db, places: const PlaceIndex([]));
+    await again.load();
+    expect(again.byId(herd)!.zones.single.isPolygon, isTrue);
+    again.dispose();
+
+    server.addAlert(herd, 'entered_zone', zoneName: 'Champ de Modou');
+    await store.syncNow();
+    await settle();
+    expect(store.alerts.first.kind, AlertKind.enteredZone);
+    expect(store.alerts.first.zoneName, 'Champ de Modou');
+
+    await store.deleteZone(store.byId(herd)!, zone);
+    expect(server.zonesOf(herd), isEmpty);
+    expect(store.byId(herd)!.zones, isEmpty);
+  });
+
+  test('un lecteur voit les zones sans pouvoir les changer', () async {
+    final herd = server.addRemote(name: 'Troupeau prêté', role: 'viewer');
+    server.zonesOf(herd).add({
+      'id': 'zone-1',
+      'name': 'Pâturage',
+      'kind': 'allowed',
+      'points': [
+        {'lat': 15.34, 'lng': -15.4},
+        {'lat': 15.34, 'lng': -15.39},
+        {'lat': 15.35, 'lng': -15.39},
+      ],
+      'isViolated': true,
+    });
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+    final tracker = store.byId(herd)!;
+    expect(store.hasZones(tracker), isTrue);
+    expect(store.canEditZones(tracker), isFalse);
+    expect(tracker.zones.single.isViolated, isTrue);
   });
 
   test('le domaine choisi avant connexion part sur le compte', () async {
