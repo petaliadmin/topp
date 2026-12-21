@@ -26,6 +26,11 @@ interface TrackerRow {
   speed_kmh: number | null;
   heading: number | null;
   battery: number | null;
+  return_by: Date | null;
+  zone_lat: number | null;
+  zone_lng: number | null;
+  radius_m: number | null;
+  is_outside: boolean | null;
 }
 
 const SELECT_TRACKERS = `
@@ -33,10 +38,14 @@ const SELECT_TRACKERS = `
          lp.recorded_at,
          extensions.st_y(lp.location::extensions.geometry) as lat,
          extensions.st_x(lp.location::extensions.geometry) as lng,
-         lp.speed_kmh, lp.heading, lp.battery
+         lp.speed_kmh, lp.heading, lp.battery, t.return_by,
+         extensions.st_y(g.center::extensions.geometry) as zone_lat,
+         extensions.st_x(g.center::extensions.geometry) as zone_lng,
+         g.radius_m, g.is_outside
   from public.trackers t
   join public.tracker_members m on m.tracker_id = t.id and m.user_id = $1
-  left join public.last_positions lp on lp.tracker_id = t.id`;
+  left join public.last_positions lp on lp.tracker_id = t.id
+  left join public.geofences g on g.tracker_id = t.id and g.is_active`;
 
 @Injectable()
 export class TrackersService {
@@ -105,6 +114,13 @@ export class TrackersService {
     await this.db.query('delete from public.trackers where id = $1', [trackerId]);
   }
 
+  /** Lève 404 si l'utilisateur n'est pas membre, 403 s'il n'est que lecteur. */
+  async assertOwner(userId: string, trackerId: string): Promise<void> {
+    if ((await this.roleOf(userId, trackerId)) !== 'owner') {
+      throw new ForbiddenException('Seul le propriétaire peut modifier ce traceur.');
+    }
+  }
+
   /**
    * Rôle de l'utilisateur sur le traceur. Un traceur d'un autre compte
    * répond « introuvable », pour ne pas révéler qu'il existe.
@@ -144,5 +160,15 @@ function toDto(row: TrackerRow): TrackerDto {
             battery: row.battery,
           }
         : null,
+    geofence:
+      row.zone_lat !== null && row.zone_lng !== null && row.radius_m !== null
+        ? {
+            lat: row.zone_lat,
+            lng: row.zone_lng,
+            radiusM: row.radius_m,
+            isOutside: row.is_outside ?? false,
+          }
+        : null,
+    returnBy: row.return_by?.toISOString() ?? null,
   };
 }

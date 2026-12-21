@@ -26,6 +26,12 @@ Phrase alertPhrase(Tracker tracker, AlertKind kind) => switch (kind) {
     wolof: 'Dimbali ma! ${tracker.type.wolof}.',
     french: 'Appel au secours : ${tracker.name}.',
   ),
+  AlertKind.notReturned => Phrase(
+    wolof:
+        '${tracker.type.wolof} dellusiwul${tracker.type.plural ? ' ñu' : ''} '
+        'ba léegi.',
+    french: '${tracker.name} n’est pas rentré à l’heure prévue.',
+  ),
 };
 
 Phrase positionPhrase(Tracker tracker, NearbyPlace near) {

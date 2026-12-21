@@ -10,6 +10,8 @@ import '../../data/gps_recorder.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
 import '../../domain/tracker.dart';
+import '../services/landmarks_page.dart';
+import 'live_share_sheet.dart';
 import 'tracker_list.dart';
 
 class TrackerDetails extends StatelessWidget {
@@ -52,8 +54,18 @@ class TrackerDetails extends StatelessWidget {
           _buildFacts(fix),
           if (track.length > 1) ..._buildTrack(),
           const SectionTitle('Sécurité'),
-          _FenceEditor(store: store, tracker: tracker, fix: fix),
+          if (store.isLocalOnly || tracker.isOwner)
+            _FenceEditor(store: store, tracker: tracker, fix: fix)
+          else
+            Text(
+              tracker.fence == null
+                  ? 'Aucune zone d’alerte.'
+                  : 'Zone d’alerte de ${formatRadius(tracker.fence!.radiusKm)}, '
+                        'placée par son propriétaire.',
+            ),
         ],
+        if (tracker.isOwner && store.canShareLive(tracker))
+          _ReturnTime(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
@@ -87,7 +99,14 @@ class TrackerDetails extends StatelessWidget {
         icon: Icons.ios_share,
         label: 'WhatsApp',
         isPrimary: true,
-        onPressed: () => openWhatsApp(context, _shareText(fix)),
+        onPressed: () => store.canShareLive(tracker)
+            ? showLiveShareSheet(
+                context,
+                store: store,
+                tracker: tracker,
+                snapshotText: _shareText(fix),
+              )
+            : openWhatsApp(context, _shareText(fix)),
       ),
       _Action(
         icon: Icons.sos,
@@ -114,6 +133,11 @@ class TrackerDetails extends StatelessWidget {
       subtitle: near == null
           ? null
           : Text(positionPhrase(tracker, near).wolof),
+      trailing: IconButton(
+        tooltip: 'Enregistrer ce lieu comme repère',
+        icon: const Icon(Icons.bookmark_add_outlined),
+        onPressed: () => askLandmarkName(context, store, fix.lat, fix.lng),
+      ),
     );
   }
 
@@ -155,9 +179,15 @@ class TrackerDetails extends StatelessWidget {
       ),
   ];
 
+  /// Avec un compte, le SOS prévient tous ceux qui suivent ce traceur ;
+  /// le SMS au contact de confiance s'ajoute, et prend le relais sans
+  /// internet.
   Future<void> _confirmSos(BuildContext context, Fix fix) async {
     final contact = store.trustedContact;
-    if (contact.isEmpty) {
+    final online =
+        store.canShareLive(tracker) ||
+        (!tracker.isOwner && !store.isLocalOnly);
+    if (contact.isEmpty && !online) {
       showMessage(
         context,
         'Ajoutez d’abord un contact de confiance dans Réglages.',
@@ -167,15 +197,24 @@ class TrackerDetails extends StatelessWidget {
     final confirmed = await _confirm(
       context,
       title: 'Envoyer un SOS ?',
-      body:
+      body: [
+        if (online)
+          'Toutes les personnes qui suivent ${tracker.name} seront alertées.',
+        if (contact.isNotEmpty)
           'Un SMS prêt à envoyer s’ouvrira pour $contact, avec la position. '
-          'Il ne part que lorsque vous appuyez sur Envoyer.',
-      action: 'Préparer le SMS',
+              'Il ne part que lorsque vous appuyez sur Envoyer.',
+      ].join('\n\n'),
+      action: 'Envoyer le SOS',
     );
     if (!confirmed || !context.mounted) return;
-    await store.raiseSos(tracker);
+    final reached = await store.raiseSos(tracker);
     if (!context.mounted) return;
-    await openSms(context, contact, 'SOS. ${_shareText(fix)}');
+    if (online && !reached) {
+      showMessage(context, 'Pas d’internet : le SOS n’a pas pu partir en ligne.');
+    }
+    if (contact.isNotEmpty) {
+      await openSms(context, contact, 'SOS. ${_shareText(fix)}');
+    }
   }
 
   Future<void> _confirmRemoval(BuildContext context) async {
@@ -323,16 +362,28 @@ class _FenceEditor extends StatefulWidget {
 class _FenceEditorState extends State<_FenceEditor> {
   double? _dragging;
 
-  Future<void> _save(double? radiusKm, {bool recenter = false}) {
+  Future<void> _save(double? radiusKm, {bool recenter = false}) async {
     final current = widget.tracker.fence;
     final keep = current != null && !recenter;
+    try {
+      await _apply(radiusKm, current: current, keep: keep);
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    }
+  }
+
+  Future<void> _apply(
+    double? radiusKm, {
+    required GeoFence? current,
+    required bool keep,
+  }) {
     return widget.store.setFence(
       widget.tracker,
       radiusKm == null
           ? null
           : GeoFence(
-              lat: keep ? current.lat : widget.fix.lat,
-              lng: keep ? current.lng : widget.fix.lng,
+              lat: keep ? current!.lat : widget.fix.lat,
+              lng: keep ? current!.lng : widget.fix.lng,
               radiusKm: radiusKm,
             ),
     );
@@ -341,37 +392,121 @@ class _FenceEditorState extends State<_FenceEditor> {
   @override
   Widget build(BuildContext context) {
     final fence = widget.tracker.fence;
-    final radius = _dragging ?? fence?.radiusKm ?? 5.0;
+    final radius = _dragging ?? fence?.radiusKm ?? defaultFenceKm;
+    final step = nearestFenceStep(radius);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('M’alerter s’il sort d’une zone'),
+          subtitle: const Text(
+            'La zone est un cercle autour de sa position actuelle.',
+          ),
           value: fence != null,
-          onChanged: (on) => _save(on ? 5 : null),
+          onChanged: (on) => _save(on ? defaultFenceKm : null),
         ),
         if (fence != null) ...[
-          Text('Rayon de la zone : ${radius.round()} km'),
+          Text('Rayon de la zone : ${formatRadius(radius)}'),
           Slider(
-            min: 1,
-            max: 60,
-            divisions: 59,
-            label: '${radius.round()} km',
-            value: radius.clamp(1.0, 60.0),
-            onChanged: (v) => setState(() => _dragging = v),
+            max: (fenceStepsKm.length - 1).toDouble(),
+            divisions: fenceStepsKm.length - 1,
+            label: formatRadius(fenceStepsKm[step]),
+            value: step.toDouble(),
+            onChanged: (v) =>
+                setState(() => _dragging = fenceStepsKm[v.round()]),
             onChangeEnd: (v) async {
-              await _save(v.roundToDouble());
+              await _save(fenceStepsKm[v.round()]);
               if (mounted) setState(() => _dragging = null);
             },
           ),
           TextButton.icon(
             icon: const Icon(Icons.my_location),
-            label: const Text('Centrer sur sa position'),
+            label: const Text('Recentrer sur sa position actuelle'),
             onPressed: () => _save(fence.radiusKm, recenter: true),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Rayons proposés : de la maison ou du champ (100 m) à la région (60 km).
+const fenceStepsKm = [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 60.0];
+const defaultFenceKm = 1.0;
+
+int nearestFenceStep(double km) {
+  var best = 0;
+  for (var i = 1; i < fenceStepsKm.length; i++) {
+    if ((fenceStepsKm[i] - km).abs() < (fenceStepsKm[best] - km).abs()) {
+      best = i;
+    }
+  }
+  return best;
+}
+
+String formatRadius(double km) =>
+    km < 1 ? '${(km * 1000).round()} m' : '${km.round()} km';
+
+/// Heure de retour prévue : passé ce délai hors de sa zone, tous ceux qui
+/// suivent le traceur sont prévenus, même si le téléphone est hors réseau.
+class _ReturnTime extends StatelessWidget {
+  const _ReturnTime({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  Future<void> _pick(BuildContext context) async {
+    final now = DateTime.now();
+    final picked = await showTimePicker(
+      context: context,
+      helpText: 'Heure de retour prévue',
+      initialTime: TimeOfDay.fromDateTime(
+        tracker.returnBy?.toLocal() ?? now.add(const Duration(hours: 6)),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    var at = DateTime(now.year, now.month, now.day, picked.hour, picked.minute);
+    // Une heure déjà passée aujourd'hui veut dire demain : sortie de nuit.
+    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+    await _save(context, at);
+  }
+
+  Future<void> _save(BuildContext context, DateTime? at) async {
+    try {
+      await store.setReturnBy(tracker, at);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final returnBy = tracker.returnBy;
+    final pending = returnBy != null && returnBy.isAfter(DateTime.now());
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.sailing_outlined),
+      title: Text(
+        pending
+            ? 'Retour prévu à ${formatClock(returnBy)}'
+            : 'Prévenir s’il ne rentre pas à l’heure',
+      ),
+      subtitle: Text(
+        tracker.fence == null
+            ? 'Sans zone d’alerte, tous ceux qui le suivent seront prévenus '
+                  'à l’heure dite.'
+            : 'Sans retour dans la zone à l’heure dite, tous ceux qui le '
+                  'suivent sont alertés.',
+      ),
+      trailing: pending
+          ? IconButton(
+              tooltip: 'Annuler l’heure de retour',
+              icon: const Icon(Icons.close),
+              onPressed: () => _save(context, null),
+            )
+          : const Icon(Icons.chevron_right),
+      onTap: () => _pick(context),
     );
   }
 }

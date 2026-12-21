@@ -28,6 +28,8 @@ Fix fixAt(int minute, {double speed = 40}) => Fix(
 class FakeApiServer {
   final Map<String, Map<String, dynamic>> trackers = {};
   final Map<String, Set<String>> positions = {};
+  final List<Map<String, dynamic>> alerts = [];
+  final Map<String, Map<String, dynamic>> shareLinks = {};
   final List<http.Request> requests = [];
   bool offline = false;
 
@@ -51,7 +53,23 @@ class FakeApiServer {
       'identifier': 'appareil-$_next',
       'role': role,
       'lastPosition': lastPosition,
+      'geofence': null,
+      'returnBy': null,
     };
+    return id;
+  }
+
+  /// Alerte levée par le serveur, comme le ferait la base.
+  int addAlert(String trackerId, String kind, {DateTime? at}) {
+    final id = alerts.length + 1;
+    alerts.insert(0, {
+      'id': id,
+      'trackerId': trackerId,
+      'kind': kind,
+      'occurredAt': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      'lat': 14.791,
+      'lng': -16.926,
+    });
     return id;
   }
 
@@ -77,6 +95,55 @@ class FakeApiServer {
       );
       trackers[id]!['identifier'] = identifier ?? 'topp-serveur-$_next';
       return _json(trackers[id], 201);
+    }
+    if (path == '/alerts' && request.method == 'GET') return _json(alerts);
+    if (parts case ['share-links', final linkId]
+        when request.method == 'DELETE') {
+      return shareLinks.remove(linkId) == null
+          ? _json({'message': 'Lien introuvable'}, 404)
+          : http.Response('', 204);
+    }
+    if (parts case ['trackers', final id, final action]
+        when action != 'positions') {
+      final tracker = trackers[id];
+      if (tracker == null) return _json({}, 404);
+      final owner = tracker['role'] == 'owner';
+      final body = request.body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(request.body) as Map<String, dynamic>;
+      switch ((action, request.method)) {
+        case ('sos', 'POST'):
+          return _json({'id': addAlert(id, 'sos')}, 201);
+        case (_, _) when !owner:
+          return _json({'message': 'Action non autorisée.'}, 403);
+        case ('geofence', 'PUT'):
+          tracker['geofence'] = {...body, 'isOutside': false};
+          return _json(tracker['geofence']);
+        case ('geofence', 'DELETE'):
+          tracker['geofence'] = null;
+          return http.Response('', 204);
+        case ('return', 'PUT'):
+          tracker['returnBy'] = body['returnBy'];
+          return http.Response('', 204);
+        case ('share-links', 'POST'):
+          final linkId = 'lien-${shareLinks.length + 1}';
+          final expires = DateTime.now().toUtc().add(
+            Duration(minutes: body['durationMinutes'] as int),
+          );
+          shareLinks[linkId] = {
+            'id': linkId,
+            'trackerId': id,
+            'expiresAt': expires.toIso8601String(),
+          };
+          return _json({
+            ...shareLinks[linkId]!,
+            'url': 'https://api.test/s/jeton$linkId',
+          }, 201);
+        case ('share-links', 'GET'):
+          return _json(
+            shareLinks.values.where((l) => l['trackerId'] == id).toList(),
+          );
+      }
     }
     if (parts.length == 2 && request.method == 'DELETE') {
       return trackers.remove(parts[1]) == null

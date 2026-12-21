@@ -53,16 +53,18 @@ void main() {
     expect(saved.fence!.radiusKm, 12);
   });
 
-  test('une mise à jour du serveur garde la zone et « ce téléphone »', () async {
-    await db.saveFence(_phone.id, const GeoFence(lat: 14, lng: -16, radiusKm: 3));
+  test('le serveur fait foi pour la zone, « ce téléphone » reste', () async {
+    await db.saveFence(_phone.id, const GeoFence(lat: 1, lng: 1, radiusKm: 9));
     await db.upsertRemoteTracker(
-      const Tracker(
+      Tracker(
         id: 'p1',
         name: 'Renommé',
         type: TrackerType.moto,
         protocol: LinkProtocol.phone,
         identifier: 'topp-abc',
         isOwner: false,
+        fence: const GeoFence(lat: 14, lng: -16, radiusKm: 3),
+        returnBy: DateTime.utc(2026, 12, 20, 18),
       ),
     );
     final saved = (await db.trackers()).firstWhere((t) => t.id == 'p1');
@@ -70,6 +72,21 @@ void main() {
     expect(saved.isThisPhone, isTrue);
     expect(saved.isOwner, isFalse);
     expect(saved.fence!.radiusKm, 3);
+    expect(saved.returnBy, DateTime.utc(2026, 12, 20, 18));
+  });
+
+  test('une alerte du serveur n’est rangée qu’une fois', () async {
+    final alert = TrackerAlert(
+      serverId: 7,
+      trackerId: _box.id,
+      kind: AlertKind.notReturned,
+      time: DateTime.utc(2026, 12, 20, 18),
+      place: 'au large',
+    );
+    expect(await db.insertAlert(alert), isTrue);
+    expect(await db.insertAlert(alert), isFalse);
+    expect(await db.serverAlertIds(), {7});
+    expect((await db.alerts()).single.kind, AlertKind.notReturned);
   });
 
   test('changer l’identifiant d’un traceur garde ses positions', () async {

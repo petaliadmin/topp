@@ -41,6 +41,7 @@ class Tracker {
     this.isThisPhone = false,
     this.isOwner = true,
     this.fence,
+    this.returnBy,
   });
 
   final String id;
@@ -58,13 +59,19 @@ class Tracker {
   final bool isOwner;
   final GeoFence? fence;
 
+  /// Heure de retour prévue (pirogue en mer…), en UTC. Passé ce délai hors
+  /// de sa zone, le serveur lève une alerte.
+  final DateTime? returnBy;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
-  /// [fence] est une fonction pour pouvoir remettre la zone à `null`.
+  /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
+  /// `null`.
   Tracker copyWith({
     String? id,
     bool? isThisPhone,
     GeoFence? Function()? fence,
+    DateTime? Function()? returnBy,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -74,6 +81,7 @@ class Tracker {
     isThisPhone: isThisPhone ?? this.isThisPhone,
     isOwner: isOwner,
     fence: fence == null ? this.fence : fence(),
+    returnBy: returnBy == null ? this.returnBy : returnBy(),
   );
 }
 
@@ -105,7 +113,7 @@ class Fix {
       !(lat == 0 && lng == 0);
 }
 
-enum AlertKind { leftZone, sos }
+enum AlertKind { leftZone, sos, notReturned }
 
 class TrackerAlert {
   const TrackerAlert({
@@ -113,8 +121,12 @@ class TrackerAlert {
     required this.kind,
     required this.time,
     required this.place,
+    this.serverId,
   });
 
+  /// Numéro de l'alerte sur le serveur ; nul pour une alerte levée hors
+  /// compte, sur ce téléphone.
+  final int? serverId;
   final String trackerId;
   final AlertKind kind;
   final DateTime time;

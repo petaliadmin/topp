@@ -149,7 +149,7 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 }
 
-/// Écoute la table `last_positions`. La base filtre déjà selon les droits
+/// Écoute les tables `last_positions` et `alerts`. La base filtre déjà selon les droits
 /// de l'utilisateur : on ne reçoit que ses traceurs.
 class SupabaseLiveFeed implements LiveFeed {
   SupabaseLiveFeed(this._client);
@@ -166,6 +166,12 @@ class SupabaseLiveFeed implements LiveFeed {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'last_positions',
+          callback: (_) => onChange(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'alerts',
           callback: (_) => onChange(),
         )
         .subscribe();

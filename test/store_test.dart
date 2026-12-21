@@ -9,6 +9,10 @@ import 'package:topp/domain/tracker.dart';
 import 'fakes.dart';
 
 void main() {
+  // La voix passe par un canal de la plateforme : sans moteur, elle échoue
+  // proprement, comme sur un téléphone sans voix installée.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late AppDatabase db;
   late FakeApiServer server;
   late FakeAuth auth;
@@ -77,7 +81,7 @@ void main() {
     expect(store.pending, 0);
   });
 
-  test('un traceur supprimé ailleurs disparaît, la zone locale reste', () async {
+  test('un traceur supprimé ailleurs disparaît, la zone reste', () async {
     final keep = server.addRemote(name: 'Gardé');
     final drop = server.addRemote(name: 'Supprimé');
     auth.signedIn = true;
@@ -93,6 +97,84 @@ void main() {
     await settle();
     expect(store.trackers.map((t) => t.id), [keep]);
     expect(store.byId(keep)!.fence, isNotNull);
+    expect(server.trackers[keep]!['geofence'], containsPair('radiusM', 5000));
+  });
+
+  test('les alertes du serveur arrivent une fois, sans répéter les anciennes', () async {
+    final boat = server.addRemote(name: 'Pirogue', type: 'boat');
+    server.addAlert(boat, 'left_zone', at: DateTime.now().subtract(const Duration(days: 1)));
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+    expect(store.alerts, hasLength(1));
+    expect(store.unseenAlerts, 0, reason: 'déjà là avant la connexion');
+
+    server.addAlert(boat, 'not_returned');
+    await store.syncNow();
+    await settle();
+    await store.syncNow();
+    await settle();
+    expect(store.alerts.map((a) => a.kind), [
+      AlertKind.notReturned,
+      AlertKind.leftZone,
+    ]);
+    expect(store.unseenAlerts, 1);
+    expect(store.alerts.first.place, contains('Thiès'));
+  });
+
+  test('avec un compte, le SOS part au serveur ; sans réseau il reste ici', () async {
+    final moto = server.addRemote(name: 'Moto', type: 'moto');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    expect(await store.raiseSos(store.byId(moto)!), isTrue);
+    await settle();
+    expect(server.alerts.single['kind'], 'sos');
+    expect(store.alerts.single.serverId, isNotNull);
+
+    server.offline = true;
+    expect(await store.raiseSos(store.byId(moto)!), isFalse);
+    expect(store.alerts.first.serverId, isNull);
+  });
+
+  test('heure de retour et lien de suivi : propriétaire seulement', () async {
+    final boat = server.addRemote(name: 'Pirogue', type: 'boat');
+    final shared = server.addRemote(name: 'Prêtée', role: 'viewer');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    final at = DateTime.now().add(const Duration(hours: 5));
+    await store.setReturnBy(store.byId(boat)!, at);
+    expect(server.trackers[boat]!['returnBy'], at.toUtc().toIso8601String());
+    expect(store.byId(boat)!.returnBy, at.toUtc());
+
+    expect(store.canShareLive(store.byId(shared)!), isFalse);
+    final link = await store.createShareLink(
+      store.byId(boat)!,
+      const Duration(hours: 1),
+    );
+    expect(link.url, startsWith('https://api.test/s/'));
+    expect(await store.shareLinks(store.byId(boat)!), hasLength(1));
+    await store.revokeShareLink(store.byId(boat)!, link);
+    expect(await store.shareLinks(store.byId(boat)!), isEmpty);
+  });
+
+  test('un repère personnel sert à décrire les positions', () async {
+    await store.load();
+    await store.addLandmark('  champ de Modou ', 14.80, -16.93);
+    expect(store.places.describe(14.801, -16.93), contains('champ de Modou'));
+
+    final again = AppStore(
+      db: db,
+      places: const PlaceIndex([Place('Thiès', 14.791, -16.926)]),
+    );
+    await again.load();
+    expect(again.landmarks.single.name, 'champ de Modou');
+    await again.removeLandmark(again.landmarks.single);
+    expect(again.places.describe(14.801, -16.93), contains('Thiès'));
+    again.dispose();
   });
 
   test('ajouter demande le serveur, et dit quand il manque le réseau', () async {

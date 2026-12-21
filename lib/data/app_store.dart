@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -21,11 +22,21 @@ import 'voice.dart';
 /// téléphone. Avec, il faut un compte, et les traceurs sont partagés avec
 /// le serveur.
 class AppStore extends ChangeNotifier {
-  AppStore({required this.db, required this.places, this.backend});
+  AppStore({required this.db, required PlaceIndex places, this.backend})
+    : _basePlaces = places,
+      _places = places;
 
   final AppDatabase db;
-  final PlaceIndex places;
   final Backend? backend;
+
+  /// Villes et villages du pays, puis les repères de l'utilisateur.
+  final PlaceIndex _basePlaces;
+  PlaceIndex _places;
+  List<Place> landmarks = const [];
+
+  /// Villes et repères personnels : près de chez soi, « tout près du champ
+  /// de Modou » parle plus que « à 3 km de Thiès ».
+  PlaceIndex get places => _places;
 
   final _recorder = GpsRecorder();
   final _voice = Voice();
@@ -37,6 +48,10 @@ class AppStore extends ChangeNotifier {
   List<TrackerAlert> alerts = const [];
   final Map<String, Fix> lastFixes = {};
   final Set<String> _outside = {};
+
+  /// Faux jusqu'à la première lecture des alertes du serveur : les
+  /// anciennes ne sont pas lues à voix haute à la connexion.
+  bool _alertsPrimed = false;
 
   SyncState syncState = SyncState.localOnly;
   int pending = 0;
@@ -60,6 +75,7 @@ class AppStore extends ChangeNotifier {
         : VoiceLanguage.wolof;
     retentionDays = int.tryParse(settings['retention'] ?? '') ?? 30;
     trustedContact = settings['contact'] ?? '';
+    _setLandmarks(_decodeLandmarks(settings['landmarks']));
     await _purge();
     await _reloadTrackers();
     alerts = await db.alerts();
@@ -107,6 +123,7 @@ class AppStore extends ChangeNotifier {
       api: backend.api,
       onRemote: _applyRemote,
       onGone: _forgetTracker,
+      onAlerts: _applyAlerts,
       onState: (state) {
         syncState = state;
         notifyListeners();
@@ -137,6 +154,7 @@ class AppStore extends ChangeNotifier {
     _sync?.dispose();
     _sync = null;
     syncState = SyncState.signedOut;
+    _alertsPrimed = false;
     await db.clearAccountData();
     await _reloadTrackers();
     alerts = await db.alerts();
@@ -204,12 +222,55 @@ class AppStore extends ChangeNotifier {
           await db.saveSetting('this_phone', created.tracker.id);
         }
         adopted.add(created.tracker.id);
+        // La zone tracée hors compte suit le traceur sur le serveur.
+        if (t.fence case final fence?) {
+          try {
+            await api.setGeofence(created.tracker.id, fence);
+          } on ApiException catch (e) {
+            debugPrint('Zone de ${t.name} non envoyée : ${e.message}');
+          }
+        }
       } on ApiException catch (e) {
         if (e.isOffline || e.isUnauthorized) rethrow;
         debugPrint('Traceur ${t.id} non adopté : ${e.message}');
       }
     }
     return adopted;
+  }
+
+  /// Range les alertes du serveur. Seules celles arrivées après la première
+  /// lecture sont annoncées, et une seule à voix haute : un téléphone resté
+  /// hors ligne ne doit pas réciter dix alertes d'affilée.
+  Future<void> _applyAlerts(List<RemoteAlert> remote) async {
+    final known = await db.serverAlertIds();
+    final fresh = <TrackerAlert>[];
+    for (final item in remote) {
+      if (known.contains(item.id) || byId(item.trackerId) == null) continue;
+      final (lat, lng) = (item.lat, item.lng);
+      final alert = TrackerAlert(
+        serverId: item.id,
+        trackerId: item.trackerId,
+        kind: item.kind,
+        time: item.time,
+        place: lat == null || lng == null
+            ? 'lieu inconnu'
+            : places.describe(lat, lng),
+      );
+      if (await db.insertAlert(alert)) fresh.add(alert);
+    }
+    final primed = _alertsPrimed;
+    _alertsPrimed = true;
+    if (fresh.isEmpty) return;
+    alerts = await db.alerts();
+    if (primed) {
+      unseenAlerts += fresh.length;
+      final newest = fresh.first;
+      final tracker = byId(newest.trackerId);
+      if (tracker != null) {
+        unawaited(_voice.speak(alertPhrase(tracker, newest.kind), language));
+      }
+    }
+    notifyListeners();
   }
 
   Future<void> _forgetTracker(String trackerId) async {
@@ -271,7 +332,11 @@ class AppStore extends ChangeNotifier {
     await _refreshPending();
   }
 
+  /// Avec un compte, la zone est gardée et surveillée par le serveur, même
+  /// téléphone éteint. Lève [ApiException] avec un message montrable.
   Future<void> setFence(Tracker tracker, GeoFence? fence) async {
+    final api = _apiFor(tracker);
+    if (api != null) await api.setGeofence(tracker.id, fence);
     await db.saveFence(tracker.id, fence);
     trackers = [
       for (final t in trackers) t.id == tracker.id ? t.withFence(fence) : t,
@@ -285,6 +350,50 @@ class AppStore extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Heure de retour prévue, ou `null` pour l'annuler. Il faut un compte :
+  /// c'est le serveur qui veille quand le téléphone est hors réseau.
+  Future<void> setReturnBy(Tracker tracker, DateTime? returnBy) async {
+    final api = _apiFor(tracker);
+    if (api == null) {
+      throw const ApiException(
+        403,
+        'Connectez-vous pour être prévenu d’un retour manqué.',
+      );
+    }
+    await api.setReturn(tracker.id, returnBy?.toUtc());
+    await db.saveReturnBy(tracker.id, returnBy?.toUtc());
+    trackers = [
+      for (final t in trackers)
+        t.id == tracker.id ? t.copyWith(returnBy: () => returnBy?.toUtc()) : t,
+    ];
+    notifyListeners();
+  }
+
+  /// Le client d'API, si ce traceur est connu du serveur.
+  ToppApi? _apiFor(Tracker tracker) =>
+      isServerId(tracker.id) && !needsSignIn ? backend?.api : null;
+
+  bool canShareLive(Tracker tracker) =>
+      tracker.isOwner && _apiFor(tracker) != null;
+
+  // ------------------------------------------------------- suivi en direct
+
+  Future<ShareLink> createShareLink(Tracker tracker, Duration duration) =>
+      _requireApi(tracker).createShareLink(tracker.id, duration);
+
+  Future<List<ShareLink>> shareLinks(Tracker tracker) =>
+      _requireApi(tracker).shareLinks(tracker.id);
+
+  Future<void> revokeShareLink(Tracker tracker, ShareLink link) =>
+      _requireApi(tracker).revokeShareLink(link.id);
+
+  ToppApi _requireApi(Tracker tracker) =>
+      _apiFor(tracker) ??
+      (throw const ApiException(
+        403,
+        'Le suivi en direct demande d’être connecté.',
+      ));
 
   /// Trajet des dernières 24 heures. Pour un traceur suivi ailleurs, il est
   /// lu sur le serveur puis gardé pour être revu hors ligne.
@@ -319,7 +428,10 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// En mode local seulement : avec un compte, le serveur surveille les
+  /// zones et ses alertes arrivent par la synchronisation.
   Future<void> _checkFence(String trackerId, Fix fix) async {
+    if (!isLocalOnly) return;
     final tracker = byId(trackerId);
     final fence = tracker?.fence;
     if (tracker == null || fence == null) return;
@@ -344,8 +456,23 @@ class AppStore extends ChangeNotifier {
     unawaited(_voice.speak(alertPhrase(tracker, kind), language));
   }
 
-  Future<void> raiseSos(Tracker tracker) =>
-      _raise(tracker, AlertKind.sos, lastFixes[tracker.id]);
+  /// Avec un compte, le SOS part au serveur et tous ceux qui suivent ce
+  /// traceur le reçoivent. Sans réseau, il reste sur ce téléphone : le SMS
+  /// au contact de confiance prend le relais. Vrai si le serveur l'a reçu.
+  Future<bool> raiseSos(Tracker tracker) async {
+    final api = _apiFor(tracker);
+    if (api != null) {
+      try {
+        await api.sos(tracker.id);
+        unawaited(syncNow());
+        return true;
+      } on ApiException catch (e) {
+        debugPrint('SOS gardé sur le téléphone : ${e.message}');
+      }
+    }
+    await _raise(tracker, AlertKind.sos, lastFixes[tracker.id]);
+    return false;
+  }
 
   void markAlertsSeen() {
     if (unseenAlerts == 0) return;
@@ -394,6 +521,49 @@ class AppStore extends ChangeNotifier {
     trustedContact = phone;
     notifyListeners();
     await db.saveSetting('contact', phone);
+  }
+
+  // ----------------------------------------------------------------- repères
+
+  static const maxLandmarks = 50;
+
+  /// Enregistre un lieu personnel (« champ de Modou », « quai de Soumbédioune »).
+  Future<void> addLandmark(String name, double lat, double lng) async {
+    final clean = name.trim();
+    if (clean.isEmpty || !Fix.isValid(lat, lng)) return;
+    final kept = landmarks.where((p) => p.name != clean).toList();
+    if (kept.length >= maxLandmarks) kept.removeAt(0);
+    _setLandmarks([...kept, Place(clean, lat, lng)]);
+    notifyListeners();
+    await _saveLandmarks();
+  }
+
+  Future<void> removeLandmark(Place place) async {
+    _setLandmarks(landmarks.where((p) => p != place).toList());
+    notifyListeners();
+    await _saveLandmarks();
+  }
+
+  void _setLandmarks(List<Place> value) {
+    landmarks = List.unmodifiable(value);
+    _places = PlaceIndex([...landmarks, ..._basePlaces.places]);
+  }
+
+  Future<void> _saveLandmarks() => db.saveSetting(
+    'landmarks',
+    jsonEncode([
+      for (final p in landmarks) {'name': p.name, 'lat': p.lat, 'lng': p.lng},
+    ]),
+  );
+
+  static List<Place> _decodeLandmarks(String? source) {
+    if (source == null) return const [];
+    try {
+      return PlaceIndex.fromJson(source).places;
+    } on Object {
+      // Réglage abîmé : on repart sans repères plutôt que de bloquer.
+      return const [];
+    }
   }
 
   Future<void> _refreshPending() async {

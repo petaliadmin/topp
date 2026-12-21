@@ -10,6 +10,10 @@ import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { PositionsController } from './positions/positions.controller';
 import { PositionsService } from './positions/positions.service';
+import { SafetyController } from './safety/safety.controller';
+import { SafetyService } from './safety/safety.service';
+import { SharingController } from './sharing/sharing.controller';
+import { SharingService } from './sharing/sharing.service';
 import { TrackersController } from './trackers/trackers.controller';
 import { TrackersService } from './trackers/trackers.service';
 
@@ -21,11 +25,19 @@ import { TrackersService } from './trackers/trackers.service';
     // toutes les 30 secondes au plus.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
   ],
-  controllers: [HealthController, TrackersController, PositionsController],
+  controllers: [
+    HealthController,
+    TrackersController,
+    PositionsController,
+    SafetyController,
+    SharingController,
+  ],
   providers: [
     TokenVerifier,
     TrackersService,
     PositionsService,
+    SafetyService,
+    SharingService,
     // L'ordre compte : on identifie l'utilisateur avant de le limiter.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserThrottlerGuard },
