@@ -58,6 +58,10 @@ class FirebasePushChannel implements PushChannel {
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         return null;
       }
+      // getToken est marqué « déprécié » depuis la version 17 au profit d'une
+      // inscription par identifiant d'installation, encore peu documentée ;
+      // il reste pris en charge. À migrer quand la nouvelle API sera stable.
+      // ignore: deprecated_member_use
       return await _messaging.getToken().timeout(const Duration(seconds: 20));
     } on Object catch (e) {
       // Pas de réseau ou services Google absents : on réessaiera.
@@ -67,6 +71,7 @@ class FirebasePushChannel implements PushChannel {
   }
 
   @override
+  // ignore: deprecated_member_use
   Stream<String> get tokenRefreshes => _messaging.onTokenRefresh;
 
   @override

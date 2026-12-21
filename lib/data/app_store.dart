@@ -283,11 +283,14 @@ class AppStore extends ChangeNotifier {
     backend?.live.stop();
     _sync?.dispose();
     _sync = null;
-    for (final subscription in _pushSubscriptions) {
-      await subscription.cancel();
-    }
+    // Copie d'abord : la déconnexion et l'écoute du compte peuvent arriver
+    // ici en même temps.
+    final subscriptions = List.of(_pushSubscriptions);
     _pushSubscriptions.clear();
     _pushToken = null;
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
     syncState = SyncState.signedOut;
     _alertsPrimed = false;
     await db.clearAccountData();
