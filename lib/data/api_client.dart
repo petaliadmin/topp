@@ -512,6 +512,10 @@ class ToppApi {
     return null;
   }
 
+  /// « 1,8 km » : virgule décimale, comme on l'écrit au Sénégal.
+  static String _km(num meters) =>
+      '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+
   /// La précision la plus parlante de l'alerte, en clair.
   static String? _alertDetail(Map<String, dynamic> map) {
     if (map['speedKmh'] case final num speed) return '${speed.round()} km/h';
@@ -519,12 +523,12 @@ class ToppApi {
     if (map['nearestM'] case final num nearest) {
       return nearest < 1000
           ? 'à ${nearest.round()} m des autres'
-          : 'à ${(nearest / 1000).toStringAsFixed(1)} km des autres';
+          : 'à ${_km(nearest)} des autres';
     }
     if (map['movedM'] case final num moved) {
       return moved < 1000
           ? '${moved.round()} m parcourus'
-          : '${(moved / 1000).toStringAsFixed(1)} km parcourus';
+          : '${_km(moved)} parcourus';
     }
     return null;
   }

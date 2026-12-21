@@ -307,7 +307,7 @@ void main() {
     await store.syncNow();
     await settle();
     expect(store.alerts.first.kind, AlertKind.isolated);
-    expect(store.alerts.first.detail, 'à 1.8 km des autres');
+    expect(store.alerts.first.detail, 'à 1,8 km des autres');
 
     await store.deleteHerd(withCollars);
     expect(store.herds, isEmpty);
