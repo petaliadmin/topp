@@ -10,6 +10,7 @@ import {
   GeofenceInputDto,
   NightWatchDto,
   ReturnInputDto,
+  TheftWatchDto,
 } from './safety.dto';
 import { SafetyService } from './safety.service';
 
@@ -65,6 +66,17 @@ export class SafetyController {
   @ApiOperation({ summary: 'Arrête la surveillance de nuit (propriétaire)' })
   stopNightWatch(@CurrentUser() user: AuthUser, @TrackerId() id: string): Promise<void> {
     return this.safety.setNightWatch(user.id, id, null);
+  }
+
+  @Put('trackers/:id/theft-watch')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Protection contre le vol : vitesse, silence, batterie (propriétaire)' })
+  setTheftWatch(
+    @CurrentUser() user: AuthUser,
+    @TrackerId() id: string,
+    @Body() body: TheftWatchDto,
+  ): Promise<void> {
+    return this.safety.setTheftWatch(user.id, id, body);
   }
 
   @Post('trackers/:id/sos')

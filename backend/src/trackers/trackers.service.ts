@@ -31,6 +31,9 @@ interface TrackerRow {
   night_from: string | null;
   night_until: string | null;
   night_move_m: number | null;
+  speed_limit_kmh: number | null;
+  silence_minutes: number | null;
+  battery_min_pct: number | null;
   zone_lat: number | null;
   zone_lng: number | null;
   radius_m: number | null;
@@ -45,6 +48,7 @@ const SELECT_TRACKERS = `
          lp.speed_kmh, lp.heading, lp.battery, t.return_by,
          to_char(t.night_from, 'HH24:MI') as night_from,
          to_char(t.night_until, 'HH24:MI') as night_until, t.night_move_m,
+         t.speed_limit_kmh, t.silence_minutes, t.battery_min_pct,
          extensions.st_y(g.center::extensions.geometry) as zone_lat,
          extensions.st_x(g.center::extensions.geometry) as zone_lng,
          g.radius_m, g.is_violated
@@ -184,5 +188,13 @@ function toDto(row: TrackerRow): Omit<TrackerDto, 'zones'> {
       row.night_from && row.night_until && row.night_move_m
         ? { from: row.night_from, until: row.night_until, distanceM: row.night_move_m }
         : null,
+    theftWatch:
+      row.speed_limit_kmh === null && row.silence_minutes === null && row.battery_min_pct === null
+        ? null
+        : {
+            speedLimitKmh: row.speed_limit_kmh,
+            silenceMinutes: row.silence_minutes,
+            batteryMinPct: row.battery_min_pct,
+          },
   };
 }

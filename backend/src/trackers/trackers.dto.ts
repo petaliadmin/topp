@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { PROTOCOLS, Protocol, TRACKER_TYPES, TrackerType } from './identifiers';
-import { NightWatchDto } from '../safety/safety.dto';
+import { NightWatchDto, TheftWatchDto } from '../safety/safety.dto';
 import { ZoneDto } from '../zones/zones.dto';
 
 export class CreateTrackerDto {
@@ -68,6 +68,8 @@ export class TrackerDto {
   returnBy!: string | null;
   @ApiPropertyOptional({ type: NightWatchDto, nullable: true })
   nightWatch!: NightWatchDto | null;
+  @ApiPropertyOptional({ type: TheftWatchDto, nullable: true })
+  theftWatch!: TheftWatchDto | null;
   @ApiProperty({ type: [ZoneDto], description: 'Toutes les zones actives' })
   zones!: ZoneDto[];
 }
