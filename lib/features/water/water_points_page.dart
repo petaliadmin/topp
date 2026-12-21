@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../core/launch.dart';
+import '../../core/topp_icons.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
@@ -199,8 +200,8 @@ class _WaterPointsPageState extends State<WaterPointsPage> {
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     point.kind == WaterKind.paturage
-                        ? Icons.grass
-                        : Icons.water_drop_outlined,
+                        ? Icons.grass_rounded
+                        : ToppIcons.eau,
                     color: point.status == WaterStatus.ok
                         ? scheme.primary
                         : scheme.error,

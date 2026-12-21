@@ -127,3 +127,15 @@ L'état tient dans un seul `ChangeNotifier`. C'est suffisant à cette taille et 
 ## Données
 
 Lieux : [GeoNames](https://www.geonames.org) (CC BY 4.0), avec quelques repères ajoutés. Police : Onest (OFL). Carte : © les contributeurs d'OpenStreetMap.
+
+## Identité visuelle
+
+Le logo, les couleurs, la typographie et les icônes suivent le système de
+design « Topp » (repère tissé ; palette sable, nuit, indigo, soleil, latérite).
+
+- Couleurs et thème : `lib/core/theme.dart` (`ToppColors`, `toppTheme`).
+- Logo et frise dessinés en Flutter : `lib/core/brand.dart`.
+- Icônes du terrain (zébu, bélier, pirogue, moto, mil, eau, famille, zone,
+  repère) : police `assets/fonts/ToppIcons.ttf`, codes dans
+  `lib/core/topp_icons.dart`. Pour la refaire : `python3 tool/brand/build_icon_font.py`.
+- Icône Android et écran de démarrage : `python3 tool/brand/build_android_icons.py`.

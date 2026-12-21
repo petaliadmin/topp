@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/launch.dart';
 import '../../core/theme.dart';
+import '../../core/topp_icons.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../domain/app_domain.dart';
@@ -57,7 +58,7 @@ class ServicesPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _Entry(
-          icon: Icons.water_drop_outlined,
+          icon: ToppIcons.eau,
           title: 'Points d’eau et pâturages',
           subtitle: 'Forages, puits et mares autour de vous, partagés entre '
               'éleveurs.',

@@ -1,36 +1,100 @@
 import 'package:flutter/material.dart';
 
 import '../domain/tracker.dart';
+import 'topp_icons.dart';
 
+/// Palette de l'identité « repère tissé » (système de design Topp).
+/// Chaque couleur a un rôle : voir le guide de marque avant d'en ajouter.
 abstract final class ToppColors {
-  static const blue = Color(0xFF1F5EFF);
-  static const ink = Color(0xFF17191C);
-  static const red = Color(0xFFD3261A);
-  static const green = Color(0xFF0B7A43);
+  // Clair
+  static const sable = Color(0xFFF7F1E7);
+  static const sableHaut = Color(0xFFFFFCF7);
+  static const sableDoux = Color(0xFFEEE4D3);
+  static const nuit = Color(0xFF1C1712);
+  static const nuitDouce = Color(0xFF5C5348);
+  static const indigo = Color(0xFF24307A);
+  static const trait = Color(0xFF8F8270);
+  static const filet = Color(0xFFE3D7C3);
+  static const succes = Color(0xFF1D7347);
+  static const attention = Color(0xFF8A5300);
+  static const danger = Color(0xFFB3261E);
+  static const fondDanger = Color(0xFFFBE4DF);
+  static const fondAttention = Color(0xFFFBEFD6);
+
+  // Sombre
+  static const sableSombre = Color(0xFF16120E);
+  static const sableHautSombre = Color(0xFF201A15);
+  static const sableDouxSombre = Color(0xFF2B241D);
+  static const nuitSombre = Color(0xFFF5EEE3);
+  static const nuitDouceSombre = Color(0xFFB9AD9D);
+  static const indigoSombre = Color(0xFFAEB8FF);
+  static const traitSombre = Color(0xFF7A6E60);
+  static const filetSombre = Color(0xFF3A3128);
+  static const succesSombre = Color(0xFF62D29B);
+  static const dangerSombre = Color(0xFFFF8A7A);
+  static const fondDangerSombre = Color(0xFF3A1A16);
+  static const fondAttentionSombre = Color(0xFF33270F);
+
+  // Fixes, identiques dans les deux thèmes
+  /// Indigo du logo et de l'icône d'application ; jamais pour du texte sombre.
+  static const indigoMarque = Color(0xFF24307A);
+
+  /// Accent en aplat, toujours avec du texte [nuit] dessus.
+  static const soleil = Color(0xFFF2B134);
+
+  /// Terre du Sahel : décor seulement, jamais pour un état.
+  static const laterite = Color(0xFFB54A24);
+}
+
+/// Rayons de l'identité.
+abstract final class ToppRadius {
+  static const s = 8.0;
+  static const m = 14.0;
+  static const l = 22.0;
 }
 
 ThemeData toppTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
-  final ink = isDark ? const Color(0xFFF3F4F5) : ToppColors.ink;
-  final surface = isDark ? const Color(0xFF17191C) : Colors.white;
-  final soft = isDark ? const Color(0xFF24272B) : const Color(0xFFF4F4F2);
-  final accent = isDark ? const Color(0xFF7EA2FF) : ToppColors.blue;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: ToppColors.blue,
-    brightness: brightness,
-  ).copyWith(
-    primary: accent,
-    onPrimary: isDark ? ToppColors.ink : Colors.white,
-    surface: surface,
-    onSurface: ink,
-    onSurfaceVariant: isDark
-        ? const Color(0xFFA5ABB2)
-        : const Color(0xFF62666C),
-    surfaceContainerHighest: soft,
-    outlineVariant: isDark ? const Color(0xFF33373C) : const Color(0xFFE8E8E5),
-    error: isDark ? const Color(0xFFFF8376) : ToppColors.red,
+  final surface = isDark ? ToppColors.sableSombre : ToppColors.sable;
+  final raised = isDark ? ToppColors.sableHautSombre : ToppColors.sableHaut;
+  final soft = isDark ? ToppColors.sableDouxSombre : ToppColors.sableDoux;
+  final ink = isDark ? ToppColors.nuitSombre : ToppColors.nuit;
+  final muted = isDark ? ToppColors.nuitDouceSombre : ToppColors.nuitDouce;
+  final indigo = isDark ? ToppColors.indigoSombre : ToppColors.indigo;
+  final danger = isDark ? ToppColors.dangerSombre : ToppColors.danger;
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: ToppColors.indigo,
+        brightness: brightness,
+      ).copyWith(
+        primary: indigo,
+        onPrimary: isDark ? ToppColors.sableSombre : Colors.white,
+        primaryContainer: soft,
+        onPrimaryContainer: ink,
+        secondary: ToppColors.soleil,
+        onSecondary: ToppColors.nuit,
+        tertiary: isDark ? ToppColors.succesSombre : ToppColors.succes,
+        surface: surface,
+        onSurface: ink,
+        onSurfaceVariant: muted,
+        surfaceContainerLowest: raised,
+        surfaceContainerLow: raised,
+        surfaceContainer: raised,
+        surfaceContainerHigh: soft,
+        surfaceContainerHighest: soft,
+        outline: isDark ? ToppColors.traitSombre : ToppColors.trait,
+        outlineVariant: isDark ? ToppColors.filetSombre : ToppColors.filet,
+        error: danger,
+        onError: isDark ? ToppColors.sableSombre : Colors.white,
+        errorContainer: isDark
+            ? ToppColors.fondDangerSombre
+            : ToppColors.fondDanger,
+        onErrorContainer: danger,
+        surfaceTint: Colors.transparent,
+      );
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(ToppRadius.m),
   );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
   const buttonText = TextStyle(
     fontFamily: 'Onest',
     fontSize: 16,
@@ -41,80 +105,184 @@ ThemeData toppTheme(Brightness brightness) {
     colorScheme: scheme,
     fontFamily: 'Onest',
     scaffoldBackgroundColor: surface,
+    canvasColor: surface,
+    dividerColor: scheme.outlineVariant,
     appBarTheme: AppBarTheme(
       backgroundColor: surface,
+      foregroundColor: ink,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'Onest',
         fontSize: 24,
+        height: 30 / 24,
+        letterSpacing: -0.2,
         fontWeight: FontWeight.w700,
         color: ink,
       ),
     ),
+    // Bouton principal : aplat « nuit », texte « sable ».
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: ink,
         foregroundColor: surface,
+        disabledBackgroundColor: ink.withValues(alpha: 0.16),
+        disabledForegroundColor: ink.withValues(alpha: 0.45),
         minimumSize: const Size(64, 52),
+        shape: shape,
+        textStyle: buttonText,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink,
+        minimumSize: const Size(48, 48),
+        side: BorderSide(color: scheme.outline),
         shape: shape,
         textStyle: buttonText,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: ink,
+        foregroundColor: indigo,
         minimumSize: const Size(48, 48),
         shape: shape,
         textStyle: buttonText,
       ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: soft,
       // Bordure « soulignée » : l'étiquette reste dans le champ coloré.
       border: UnderlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(ToppRadius.m),
         borderSide: BorderSide.none,
       ),
       focusedBorder: UnderlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: ink, width: 1.5),
+        borderRadius: BorderRadius.circular(ToppRadius.m),
+        borderSide: BorderSide(color: indigo, width: 2),
+      ),
+      errorBorder: UnderlineInputBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.m),
+        borderSide: BorderSide(color: danger, width: 2),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: soft,
+      selectedColor: indigo,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.s),
+      ),
+      labelStyle: TextStyle(fontFamily: 'Onest', color: ink, fontSize: 14),
+      secondaryLabelStyle: TextStyle(
+        fontFamily: 'Onest',
+        color: scheme.onPrimary,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+      iconTheme: IconThemeData(color: ink, size: 18),
+    ),
+    cardTheme: CardThemeData(
+      color: raised,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.l),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: raised,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(ToppRadius.l)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: raised,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.l),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: ink,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.m),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? surface : muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? indigo : soft,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: surface,
+      backgroundColor: raised,
       surfaceTintColor: Colors.transparent,
       indicatorColor: soft,
       height: 68,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? indigo : muted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: 'Onest',
+          fontSize: 13,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? ink : muted,
+        ),
+      ),
     ),
-    snackBarTheme: const SnackBarThemeData(
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: indigo),
+    snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      backgroundColor: ink,
+      contentTextStyle: TextStyle(fontFamily: 'Onest', color: surface),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ToppRadius.m),
+      ),
     ),
   );
 }
 
 extension StatusColors on ColorScheme {
-  Color get online => brightness == Brightness.dark
-      ? const Color(0xFF5DD693)
-      : ToppColors.green;
+  /// En ligne, positions reçues, dans la zone (jeton `succes`).
+  Color get online =>
+      brightness == Brightness.dark ? ToppColors.succesSombre : ToppColors.succes;
 
-  /// Réglage à corriger (jeton `attention` de l'identité).
+  /// Alerte moyenne, réglage à corriger (jeton `attention`).
   Color get warning => brightness == Brightness.dark
-      ? const Color(0xFFF2B134)
-      : const Color(0xFF8A5300);
+      ? ToppColors.soleil
+      : ToppColors.attention;
+
+  /// Fond des cartes d'alerte moyenne (jeton `fond-attention`).
+  Color get warningContainer => brightness == Brightness.dark
+      ? ToppColors.fondAttentionSombre
+      : ToppColors.fondAttention;
 }
 
 extension TrackerTypeIcon on TrackerType {
+  /// Icônes Topp pour les sujets du terrain, Material arrondi pour le reste.
   IconData get icon => switch (this) {
-    TrackerType.moto => Icons.two_wheeler,
-    TrackerType.car => Icons.directions_car,
-    TrackerType.truck => Icons.local_shipping,
-    TrackerType.cattle => Icons.pets,
-    TrackerType.animal => Icons.cruelty_free_outlined,
-    TrackerType.boat => Icons.sailing,
-    TrackerType.parcel => Icons.inventory_2,
-    TrackerType.tractor => Icons.agriculture,
-    TrackerType.person => Icons.person,
+    TrackerType.moto => ToppIcons.moto,
+    TrackerType.car => Icons.directions_car_rounded,
+    TrackerType.truck => Icons.local_shipping_rounded,
+    TrackerType.cattle => ToppIcons.zebu,
+    TrackerType.animal => ToppIcons.belier,
+    TrackerType.boat => ToppIcons.pirogue,
+    TrackerType.parcel => Icons.inventory_2_rounded,
+    TrackerType.tractor => Icons.agriculture_rounded,
+    TrackerType.person => Icons.person_rounded,
   };
 }

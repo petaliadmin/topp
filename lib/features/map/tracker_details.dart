@@ -4,6 +4,7 @@ import '../../core/clock.dart';
 import '../../core/format.dart';
 import '../../core/launch.dart';
 import '../../core/theme.dart';
+import '../../core/topp_icons.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
@@ -210,7 +211,11 @@ class TrackerDetails extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(
           children: [
-            Icon(icon, size: 14, color: ToppColors.blue),
+            Icon(
+              icon,
+              size: 14,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(width: 12),
             Text(
               formatClock(fix.time),
@@ -561,7 +566,7 @@ class _Zones extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
-              zone.kind == ZoneKind.allowed ? Icons.fence : Icons.block,
+              zone.kind == ZoneKind.allowed ? ToppIcons.zone : Icons.block_rounded,
               color: zone.kind == ZoneKind.allowed
                   ? scheme.primary
                   : scheme.error,
@@ -1312,7 +1317,7 @@ class _ReturnTime extends StatelessWidget {
     final pending = returnBy != null && returnBy.isAfter(DateTime.now());
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.sailing_outlined),
+      leading: const Icon(ToppIcons.pirogue),
       title: Text(
         pending
             ? 'Retour prévu à ${formatClock(returnBy)}'

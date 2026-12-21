@@ -41,3 +41,7 @@ flutter:
           weight: 600
         - asset: assets/fonts/Onest_700Bold.ttf
           weight: 700
+    # Icônes propres à Topp (tool/brand/build_icon_font.py).
+    - family: ToppIcons
+      fonts:
+        - asset: assets/fonts/ToppIcons.ttf

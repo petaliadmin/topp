@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/topp_icons.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
@@ -107,7 +108,7 @@ class _HerdCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: const Icon(Icons.pets),
+        leading: const Icon(ToppIcons.zebu),
         title: Text(
           herd.name,
           style: const TextStyle(fontWeight: FontWeight.w700),

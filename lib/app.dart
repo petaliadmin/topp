@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
+import 'core/topp_icons.dart';
 import 'core/widgets.dart';
 import 'data/app_store.dart';
 import 'features/account/account_page.dart';
@@ -121,8 +122,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           onDestinationSelected: _select,
           destinations: [
             const NavigationDestination(
-              icon: Icon(Icons.place_outlined),
-              selectedIcon: Icon(Icons.place),
+              icon: Icon(ToppIcons.repere),
               label: 'Suivre',
             ),
             NavigationDestination(
