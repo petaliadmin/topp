@@ -30,8 +30,9 @@ class AlertsPage extends StatelessWidget {
           const SoftCard(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Tout va bien.\nLes sorties et entrées de zone et les appels '
-              'au secours s’afficheront ici.',
+              'Tout va bien.\nLes sorties et entrées de zone, les '
+              'déplacements de nuit et les appels au secours s’afficheront '
+              'ici.',
               textAlign: TextAlign.center,
             ),
           ),

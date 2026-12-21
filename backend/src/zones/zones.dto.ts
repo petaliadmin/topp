@@ -12,6 +12,7 @@ import {
   Length,
   Max,
   Min,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 
@@ -35,6 +36,9 @@ export class PointDto {
   @Max(180)
   lng!: number;
 }
+
+/** Heure locale du Sénégal, « HH:MM ». */
+export const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class ZoneInputDto {
   @ApiProperty({ example: 'Pâturage nord' })
@@ -75,6 +79,19 @@ export class ZoneInputDto {
   radiusM?: number;
 
   @ApiPropertyOptional({
+    example: '20:00',
+    description: 'Zone active seulement à partir de cette heure (enclos de nuit)',
+  })
+  @IsOptional()
+  @Matches(CLOCK, { message: 'Heure attendue au format HH:MM' })
+  activeFrom?: string;
+
+  @ApiPropertyOptional({ example: '06:00', description: 'Fin de la plage active' })
+  @IsOptional()
+  @Matches(CLOCK, { message: 'Heure attendue au format HH:MM' })
+  activeUntil?: string;
+
+  @ApiPropertyOptional({
     default: 2,
     description: 'Positions de suite nécessaires pour changer d’état (contre les sauts du GPS)',
   })
@@ -99,4 +116,6 @@ export class ZoneDto {
   @ApiProperty({ description: 'Zone de l’ancienne API (une par traceur)' })
   isPrimary!: boolean;
   @ApiProperty() confirmations!: number;
+  @ApiPropertyOptional({ nullable: true, example: '20:00' }) activeFrom!: string | null;
+  @ApiPropertyOptional({ nullable: true, example: '06:00' }) activeUntil!: string | null;
 }

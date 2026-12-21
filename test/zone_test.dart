@@ -50,6 +50,31 @@ void main() {
     expect(again.isViolated, isTrue);
   });
 
+  test('un enclos de nuit garde ses heures', () {
+    final pen = Zone.fromJson({
+      'id': 'z5',
+      'kind': 'allowed',
+      'name': 'Enclos',
+      'points': [
+        for (final p in _pasture) {'lat': p.lat, 'lng': p.lng},
+      ],
+      'activeFrom': '20:00',
+      'activeUntil': '06:00',
+    })!;
+    expect(pen.isScheduled, isTrue);
+    expect(Zone.fromJson(pen.toJson())!.activeUntil, '06:00');
+    const draft = ZoneDraft(
+      name: 'Enclos',
+      kind: ZoneKind.allowed,
+      points: _pasture,
+      activeFrom: '20:00',
+      activeUntil: '06:00',
+    );
+    expect(draft.toJson()['activeFrom'], '20:00');
+    const allDay = ZoneDraft(name: 'P', kind: ZoneKind.allowed, points: _pasture);
+    expect(allDay.toJson().containsKey('activeFrom'), isFalse);
+  });
+
   test('une zone ronde et des données abîmées', () {
     final round = Zone.fromJson({
       'id': 'z2',

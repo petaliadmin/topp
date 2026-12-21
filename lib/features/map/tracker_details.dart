@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/clock.dart';
 import '../../core/format.dart';
 import '../../core/launch.dart';
 import '../../core/theme.dart';
@@ -69,6 +70,8 @@ class TrackerDetails extends StatelessWidget {
         if (tracker.isOwner && store.canShareLive(tracker))
           _ReturnTime(store: store, tracker: tracker),
         if (store.hasZones(tracker)) _Zones(store: store, tracker: tracker),
+        if (store.hasZones(tracker))
+          _NightWatchTile(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
@@ -527,6 +530,8 @@ class _Zones extends StatelessWidget {
                 zone.kind == ZoneKind.allowed
                     ? 'Alerte à la sortie'
                     : 'Alerte à l’entrée',
+                if (zone.isScheduled)
+                  formatRange(zone.activeFrom!, zone.activeUntil!),
                 if (zone.isViolated)
                   zone.kind == ZoneKind.allowed
                       ? 'dehors en ce moment'
@@ -553,6 +558,140 @@ class _Zones extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Surveillance de nuit : un animal qui s'éloigne de son point de repos
+/// en pleine nuit est le premier signe d'un vol.
+class _NightWatchTile extends StatelessWidget {
+  const _NightWatchTile({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  @override
+  Widget build(BuildContext context) {
+    final watch = tracker.nightWatch;
+    final editable = store.canEditZones(tracker);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.nightlight_outlined),
+      title: const Text('Surveillance de nuit'),
+      subtitle: Text(
+        watch == null
+            ? 'Alerte si ${tracker.name} bouge la nuit.'
+            : '${formatRange(watch.from, watch.until)} · alerte au-delà '
+                  'de ${formatMeters(watch.distanceM)}',
+      ),
+      trailing: editable
+          ? Text(watch == null ? 'Activer' : 'Régler')
+          : null,
+      onTap: editable
+          ? () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (_) => _NightWatchSheet(store: store, tracker: tracker),
+            )
+          : null,
+    );
+  }
+}
+
+String formatMeters(int meters) =>
+    meters < 1000 ? '$meters m' : '${(meters / 1000).toStringAsFixed(meters % 1000 == 0 ? 0 : 1)} km';
+
+class _NightWatchSheet extends StatefulWidget {
+  const _NightWatchSheet({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  @override
+  State<_NightWatchSheet> createState() => _NightWatchSheetState();
+}
+
+class _NightWatchSheetState extends State<_NightWatchSheet> {
+  static const _distances = [100, 300, 500, 1000];
+
+  late NightWatch _watch = widget.tracker.nightWatch ?? NightWatch.standard;
+  bool _saving = false;
+
+  Future<void> _save(NightWatch? watch) async {
+    setState(() => _saving = true);
+    try {
+      await widget.store.setNightWatch(widget.tracker, watch);
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Surveillance de nuit',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Topp retient où il se repose au début de la nuit, ou à son '
+            'entrée dans l’enclos. S’il s’en éloigne, tous ceux qui le '
+            'suivent sont alertés, une fois par nuit.',
+          ),
+          const SizedBox(height: 8),
+          HourRange(
+            from: _watch.from,
+            until: _watch.until,
+            onChanged: (from, until) => setState(
+              () => _watch = NightWatch(
+                from: from,
+                until: until,
+                distanceM: _watch.distanceM,
+              ),
+            ),
+          ),
+          const Text('Alerte s’il s’éloigne de plus de'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final meters in _distances)
+                ChoiceChip(
+                  label: Text(formatMeters(meters)),
+                  selected: _watch.distanceM == meters,
+                  onSelected: (_) => setState(
+                    () => _watch = NightWatch(
+                      from: _watch.from,
+                      until: _watch.until,
+                      distanceM: meters,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _saving || _watch.from == _watch.until
+                ? null
+                : () => _save(_watch),
+            child: const Text('Enregistrer'),
+          ),
+          if (widget.tracker.nightWatch != null)
+            TextButton(
+              onPressed: _saving ? null : () => _save(null),
+              child: const Text('Arrêter la surveillance'),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Heure de retour prévue : passé ce délai hors de sa zone, tous ceux qui

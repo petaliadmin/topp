@@ -65,12 +65,13 @@ export class ZonesService {
     const rows = await this.db.query<ZoneRow>(
       `with created as (
          insert into public.geofences
-           (tracker_id, kind, area, center, radius_m, name, confirmations, is_violated)
+           (tracker_id, kind, area, center, radius_m, name, confirmations,
+            active_from, active_until, is_violated)
          values ($1, $2, extensions.st_geogfromtext($3),
                  case when $4::float8 is null then null else
                    extensions.st_setsrid(extensions.st_makepoint($4::float8, $5::float8), 4326)::extensions.geography
                  end,
-                 $6, $7, $8, ${INITIAL_VIOLATION})
+                 $6, $7, $8, $9::time, $10::time, ${INITIAL_VIOLATION})
          returning *
        )
        select ${ZONE_COLUMNS} from created g`,
@@ -83,6 +84,7 @@ export class ZonesService {
         shape.radiusM,
         input.name.trim(),
         input.confirmations ?? 2,
+        ...this.scheduleOf(input),
       ],
     );
     return toZoneDto(rows[0]!);
@@ -100,6 +102,7 @@ export class ZonesService {
              extensions.st_setsrid(extensions.st_makepoint($4::float8, $5::float8), 4326)::extensions.geography
            end,
            radius_m = $6, name = $7, confirmations = $8, streak = 0,
+           active_from = $10::time, active_until = $11::time,
            is_violated = ${INITIAL_VIOLATION}
          where id = $9 and tracker_id = $1
          returning *
@@ -115,6 +118,7 @@ export class ZonesService {
         input.name.trim(),
         input.confirmations ?? 2,
         zoneId,
+        ...this.scheduleOf(input),
       ],
     );
     return toZoneDto(rows[0]!);
@@ -134,6 +138,18 @@ export class ZonesService {
     const trackerId = rows[0]?.tracker_id;
     if (!trackerId) throw new NotFoundException('Zone introuvable');
     return trackerId;
+  }
+
+  /** Les deux heures ensemble, et différentes ; sinon zone active tout le temps. */
+  private scheduleOf(input: ZoneInputDto): [string | null, string | null] {
+    const { activeFrom, activeUntil } = input;
+    if ((activeFrom === undefined) !== (activeUntil === undefined)) {
+      throw new BadRequestException('Donnez l’heure de début et l’heure de fin.');
+    }
+    if (activeFrom !== undefined && activeFrom === activeUntil) {
+      throw new BadRequestException('Le début et la fin doivent être différents.');
+    }
+    return [activeFrom ?? null, activeUntil ?? null];
   }
 
   /** Vérifie la forme : soit un polygone valide, soit un cercle. */

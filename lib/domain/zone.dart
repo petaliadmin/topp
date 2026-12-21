@@ -18,6 +18,8 @@ class Zone {
     this.isViolated = false,
     this.isPrimary = false,
     this.confirmations = 2,
+    this.activeFrom,
+    this.activeUntil,
   });
 
   final String id;
@@ -38,6 +40,13 @@ class Zone {
 
   /// Positions de suite nécessaires pour changer d'état.
   final int confirmations;
+
+  /// Plage active, heure du Sénégal « HH:MM » (enclos de nuit) ; nulle si
+  /// la zone est surveillée tout le temps.
+  final String? activeFrom;
+  final String? activeUntil;
+
+  bool get isScheduled => activeFrom != null && activeUntil != null;
 
   bool get isPolygon => points.length >= 3;
 
@@ -81,6 +90,8 @@ class Zone {
         isViolated: map['isViolated'] == true,
         isPrimary: map['isPrimary'] == true,
         confirmations: (map['confirmations'] as num?)?.toInt() ?? 2,
+        activeFrom: map['activeFrom'] as String?,
+        activeUntil: map['activeUntil'] as String?,
       );
     }
     return null;
@@ -101,6 +112,8 @@ class Zone {
     'isViolated': isViolated,
     'isPrimary': isPrimary,
     'confirmations': confirmations,
+    'activeFrom': activeFrom,
+    'activeUntil': activeUntil,
   };
 }
 
@@ -110,11 +123,15 @@ class ZoneDraft {
     required this.name,
     required this.kind,
     required this.points,
+    this.activeFrom,
+    this.activeUntil,
   });
 
   final String name;
   final ZoneKind kind;
   final List<ZonePoint> points;
+  final String? activeFrom;
+  final String? activeUntil;
 
   Map<String, Object?> toJson() => {
     'name': name.trim(),
@@ -122,5 +139,42 @@ class ZoneDraft {
     'points': [
       for (final p in points) {'lat': p.lat, 'lng': p.lng},
     ],
+    if (activeFrom != null && activeUntil != null) ...{
+      'activeFrom': activeFrom,
+      'activeUntil': activeUntil,
+    },
+  };
+}
+
+/// Surveillance de nuit : alerte si l'animal s'éloigne de plus de
+/// [distanceM] de son point de repos entre [from] et [until].
+class NightWatch {
+  const NightWatch({
+    required this.from,
+    required this.until,
+    required this.distanceM,
+  });
+
+  /// Heures du Sénégal, « HH:MM ».
+  final String from;
+  final String until;
+  final int distanceM;
+
+  static const standard = NightWatch(from: '20:00', until: '06:00', distanceM: 300);
+
+  static NightWatch? fromJson(Object? json) => switch (json) {
+    {
+      'from': final String from,
+      'until': final String until,
+      'distanceM': final num distance,
+    } =>
+      NightWatch(from: from, until: until, distanceM: distance.toInt()),
+    _ => null,
+  };
+
+  Map<String, Object> toJson() => {
+    'from': from,
+    'until': until,
+    'distanceM': distanceM,
   };
 }

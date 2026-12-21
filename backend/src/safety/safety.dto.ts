@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsISO8601, IsNumber, IsOptional, Max, Min, ValidateIf } from 'class-validator';
+import {
+  IsInt,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  Matches,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
+import { CLOCK } from '../zones/zones.dto';
 
 export class GeofenceInputDto {
   @ApiProperty({ example: 14.918 })
@@ -32,6 +42,22 @@ export class ReturnInputDto {
   returnBy!: string | null;
 }
 
+export class NightWatchDto {
+  @ApiProperty({ example: '20:00', description: 'Début de la nuit, heure du Sénégal' })
+  @Matches(CLOCK, { message: 'Heure attendue au format HH:MM' })
+  from!: string;
+
+  @ApiProperty({ example: '06:00' })
+  @Matches(CLOCK, { message: 'Heure attendue au format HH:MM' })
+  until!: string;
+
+  @ApiProperty({ example: 300, description: 'Distance depuis le point de repos, de 100 m à 5 km' })
+  @IsInt()
+  @Min(100)
+  @Max(5000)
+  distanceM!: number;
+}
+
 export class AlertsQueryDto {
   @ApiPropertyOptional({ default: 50, maximum: 200 })
   @IsOptional()
@@ -45,10 +71,12 @@ export class AlertsQueryDto {
 export class AlertDto {
   @ApiProperty() id!: number;
   @ApiProperty() trackerId!: string;
-  @ApiProperty({ enum: ['left_zone', 'entered_zone', 'sos', 'not_returned'] })
-  kind!: 'left_zone' | 'entered_zone' | 'sos' | 'not_returned';
+  @ApiProperty({ enum: ['left_zone', 'entered_zone', 'sos', 'not_returned', 'night_movement'] })
+  kind!: 'left_zone' | 'entered_zone' | 'sos' | 'not_returned' | 'night_movement';
   @ApiPropertyOptional({ nullable: true, description: 'Zone concernée, si elle a un nom' })
   zoneName!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Distance parcourue la nuit, en mètres' })
+  movedM!: number | null;
   @ApiProperty() occurredAt!: string;
   @ApiPropertyOptional({ nullable: true }) lat!: number | null;
   @ApiPropertyOptional({ nullable: true }) lng!: number | null;

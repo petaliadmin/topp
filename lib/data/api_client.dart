@@ -231,6 +231,19 @@ class ToppApi {
     }
   }
 
+  /// Surveillance de nuit, ou arrêt si [watch] est nul.
+  Future<void> setNightWatch(String trackerId, NightWatch? watch) async {
+    if (watch == null) {
+      await _send('DELETE', '/trackers/$trackerId/night-watch');
+    } else {
+      await _send(
+        'PUT',
+        '/trackers/$trackerId/night-watch',
+        body: watch.toJson(),
+      );
+    }
+  }
+
   Future<Zone> createZone(String trackerId, ZoneDraft draft) async =>
       _zone(
         await _send('POST', '/trackers/$trackerId/zones', body: draft.toJson()),
@@ -367,6 +380,7 @@ class ToppApi {
           identifier: identifier,
           isOwner: role == 'owner',
           fence: _parseFence(map['geofence']),
+          nightWatch: NightWatch.fromJson(map['nightWatch']),
           zones: [
             for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
               ?Zone.fromJson(zone),
@@ -400,6 +414,7 @@ class ToppApi {
   static const _alertKinds = {
     'left_zone': AlertKind.leftZone,
     'entered_zone': AlertKind.enteredZone,
+    'night_movement': AlertKind.nightMovement,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };

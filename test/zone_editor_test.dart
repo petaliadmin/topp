@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:topp/data/app_store.dart';
 import 'package:topp/domain/app_domain.dart';
@@ -46,10 +47,12 @@ void main() {
     final save = find.widgetWithText(FilledButton, 'Enregistrer la zone');
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
+    // Le haut de l'écran est la carte ; le bas, le panneau de réglage.
+    expect(tester.getRect(find.byType(FlutterMap)).bottom, greaterThan(240));
     for (final offset in const [
-      Offset(120, 200),
-      Offset(260, 200),
-      Offset(200, 320),
+      Offset(100, 110),
+      Offset(260, 110),
+      Offset(180, 230),
     ]) {
       await tester.tapAt(offset);
       // Le double toucher sert au zoom : on laisse passer son délai.
@@ -63,6 +66,16 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextField, 'Champ interdit'), findsOneWidget);
     expect(find.text('Alerte s’il y entre.'), findsOneWidget);
+
+    // Enclos de nuit : le nom proposé suit, les heures apparaissent.
+    await tester.tap(find.text('Pâturage').first);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Seulement à certaines heures'));
+    await tester.tap(find.text('Seulement à certaines heures'));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'Enclos de nuit'), findsOneWidget);
+    expect(find.text('20 h'), findsOneWidget);
+    expect(find.text('6 h'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Annuler le dernier point'));
     await tester.pump();

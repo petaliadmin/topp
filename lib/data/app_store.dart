@@ -469,6 +469,17 @@ class AppStore extends ChangeNotifier {
     ]);
   }
 
+  /// Surveillance de nuit, ou `null` pour l'arrêter. Lève [ApiException].
+  Future<void> setNightWatch(Tracker tracker, NightWatch? watch) async {
+    await _requireApi(tracker).setNightWatch(tracker.id, watch);
+    await db.saveNightWatch(tracker.id, watch);
+    trackers = [
+      for (final t in trackers)
+        t.id == tracker.id ? t.copyWith(nightWatch: () => watch) : t,
+    ];
+    notifyListeners();
+  }
+
   Future<void> _setZones(String trackerId, List<Zone> zones) async {
     await db.saveZones(trackerId, zones);
     trackers = [
