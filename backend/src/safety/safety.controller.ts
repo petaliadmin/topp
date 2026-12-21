@@ -4,7 +4,13 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/auth.guard';
 import type { AuthUser } from '../auth/token-verifier';
 import { GeofenceDto } from '../trackers/trackers.dto';
-import { AlertDto, AlertsQueryDto, GeofenceInputDto, ReturnInputDto } from './safety.dto';
+import {
+  AlertDto,
+  AlertsQueryDto,
+  GeofenceInputDto,
+  NightWatchDto,
+  ReturnInputDto,
+} from './safety.dto';
 import { SafetyService } from './safety.service';
 
 const TrackerId = () => Param('id', new ParseUUIDPipe());
@@ -41,6 +47,24 @@ export class SafetyController {
     @Body() body: ReturnInputDto,
   ): Promise<void> {
     return this.safety.setReturn(user.id, id, body.returnBy);
+  }
+
+  @Put('trackers/:id/night-watch')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Surveillance des déplacements de nuit (propriétaire)' })
+  setNightWatch(
+    @CurrentUser() user: AuthUser,
+    @TrackerId() id: string,
+    @Body() body: NightWatchDto,
+  ): Promise<void> {
+    return this.safety.setNightWatch(user.id, id, body);
+  }
+
+  @Delete('trackers/:id/night-watch')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Arrête la surveillance de nuit (propriétaire)' })
+  stopNightWatch(@CurrentUser() user: AuthUser, @TrackerId() id: string): Promise<void> {
+    return this.safety.setNightWatch(user.id, id, null);
   }
 
   @Post('trackers/:id/sos')

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Database } from '../database/database.module';
 import { GeofenceDto } from '../trackers/trackers.dto';
 import { TrackersService } from '../trackers/trackers.service';
-import { AlertDto, GeofenceInputDto } from './safety.dto';
+import { AlertDto, GeofenceInputDto, NightWatchDto } from './safety.dto';
 
 /** Une heure de retour se prévoit au plus 7 jours à l'avance. */
 export const MAX_RETURN_MS = 7 * 24 * 3600_000;
@@ -60,6 +60,21 @@ export class SafetyService {
     );
   }
 
+  /** Surveillance de nuit, ou `null` pour l'arrêter. */
+  async setNightWatch(userId: string, trackerId: string, watch: NightWatchDto | null): Promise<void> {
+    await this.trackers.assertOwner(userId, trackerId);
+    if (watch && watch.from === watch.until) {
+      throw new BadRequestException('Le début et la fin de la nuit doivent être différents.');
+    }
+    await this.db.query(
+      `update public.trackers set
+         night_from = $2::time, night_until = $3::time, night_move_m = $4,
+         night_anchor = null, night_of = null, night_streak = 0, night_alerted = false
+       where id = $1`,
+      [trackerId, watch?.from ?? null, watch?.until ?? null, watch?.distanceM ?? null],
+    );
+  }
+
   /** Tout membre peut lancer un SOS : les autres membres le voient. */
   async sos(userId: string, trackerId: string): Promise<{ id: number }> {
     await this.trackers.roleOf(userId, trackerId);
@@ -81,10 +96,12 @@ export class SafetyService {
       kind: AlertDto['kind'];
       occurred_at: Date;
       zone_name: string | null;
+      moved_m: string | null;
       lat: number | null;
       lng: number | null;
     }>(
       `select a.id, a.tracker_id, a.kind, a.occurred_at, a.details->>'zone_name' as zone_name,
+              a.details->>'moved_m' as moved_m,
               extensions.st_y(a.location::extensions.geometry) as lat,
               extensions.st_x(a.location::extensions.geometry) as lng
        from public.alerts a
@@ -99,6 +116,7 @@ export class SafetyService {
       kind: r.kind,
       occurredAt: r.occurred_at.toISOString(),
       zoneName: r.zone_name,
+      movedM: r.moved_m === null ? null : Number(r.moved_m),
       lat: r.lat,
       lng: r.lng,
     }));
