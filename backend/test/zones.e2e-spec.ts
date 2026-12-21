@@ -197,6 +197,39 @@ describe('Zones dessinées', () => {
     await o.delete(`/zones/${round.id}`).expect(404);
   });
 
+  it('prévient à l’arrivée quand on le demande, jamais pour une zone interdite', async () => {
+    const o = await as(owner);
+    const home = await o
+      .post(`/trackers/${herdId}/zones`, {
+        name: 'Parc de nuit',
+        kind: 'allowed',
+        center: { lat: 15.3, lng: -15.3 },
+        radiusM: 300,
+        notifyArrival: true,
+      })
+      .expect(201);
+    expect(home.body).toMatchObject({ notifyArrival: true, isViolated: true });
+    const forbidden = await o
+      .post(`/trackers/${herdId}/zones`, {
+        name: 'Route',
+        kind: 'forbidden',
+        center: { lat: 15.2, lng: -15.2 },
+        radiusM: 300,
+        notifyArrival: true,
+      })
+      .expect(201);
+    expect(forbidden.body).toMatchObject({ notifyArrival: false });
+
+    await send([
+      [5, 15.3, -15.3],
+      [4, 15.3001, -15.3001],
+    ]);
+    const alerts = (await o.get('/alerts').expect(200)).body as { kind: string; zoneName: string }[];
+    expect(alerts.filter((a) => a.kind === 'arrived').map((a) => a.zoneName)).toEqual(['Parc de nuit']);
+    await o.delete(`/zones/${(home.body as { id: string }).id}`).expect(204);
+    await o.delete(`/zones/${(forbidden.body as { id: string }).id}`).expect(204);
+  });
+
   it('l’ancienne zone unique ne touche pas aux zones dessinées', async () => {
     const o = await as(owner);
     await o.put(`/trackers/${herdId}/geofence`, { lat: 15.345, lng: -15.395, radiusM: 3000 }).expect(200);

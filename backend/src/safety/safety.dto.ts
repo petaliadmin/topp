@@ -23,6 +23,7 @@ export const ALERT_KINDS = [
   'low_battery',
   'isolated',
   'immobile',
+  'arrived',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

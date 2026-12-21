@@ -159,9 +159,9 @@ export class HerdsService {
       await client.query(
         `insert into public.geofences
            (tracker_id, name, kind, area, center, radius_m, confirmations,
-            active_from, active_until, is_active)
+            active_from, active_until, notify_arrival, is_active)
          select target, g.name, g.kind, g.area, g.center, g.radius_m, g.confirmations,
-                g.active_from, g.active_until, g.is_active
+                g.active_from, g.active_until, g.notify_arrival, g.is_active
          from public.geofences g, unnest($2::uuid[]) as target
          where g.tracker_id = $1 and not g.is_primary`,
         [fromTrackerId, targets],
