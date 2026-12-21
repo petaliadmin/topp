@@ -64,7 +64,7 @@ class TrackerDetails extends StatelessWidget {
           _buildPlace(context, fix),
           const SizedBox(height: 16),
           _buildFacts(fix),
-          if (track.length > 1) ..._buildTrack(),
+          if (track.length > 1) ..._buildTrack(context),
           if (store.hasZones(tracker) || track.length > 1)
             TodayCard(store: store, tracker: tracker, track: track),
           if (tracker.type == TrackerType.person)
@@ -201,7 +201,7 @@ class TrackerDetails extends StatelessWidget {
     ),
   );
 
-  List<Widget> _buildTrack() => [
+  List<Widget> _buildTrack(BuildContext context) => [
     const SectionTitle('Trajet des dernières 24 h'),
     for (final (icon, fix) in [
       (Icons.trip_origin, track.first),
