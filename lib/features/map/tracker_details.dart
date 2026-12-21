@@ -72,6 +72,8 @@ class TrackerDetails extends StatelessWidget {
         if (store.hasZones(tracker)) _Zones(store: store, tracker: tracker),
         if (store.hasZones(tracker))
           _NightWatchTile(store: store, tracker: tracker),
+        if (store.hasZones(tracker))
+          _TheftWatchTile(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
@@ -594,6 +596,181 @@ class _NightWatchTile extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// Protection contre le vol : vitesse de véhicule, collier muet, batterie.
+class _TheftWatchTile extends StatelessWidget {
+  const _TheftWatchTile({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  @override
+  Widget build(BuildContext context) {
+    final watch = tracker.theftWatch;
+    final editable = store.canEditZones(tracker);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.shield_outlined),
+      title: const Text('Protection contre le vol'),
+      subtitle: Text(
+        watch == null ? 'Désactivée' : describeTheftWatch(watch),
+      ),
+      trailing: editable ? Text(watch == null ? 'Activer' : 'Régler') : null,
+      onTap: editable
+          ? () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (_) => _TheftWatchSheet(store: store, tracker: tracker),
+            )
+          : null,
+    );
+  }
+}
+
+String formatMinutes(int minutes) => minutes < 60
+    ? '$minutes min'
+    : minutes % 60 == 0
+    ? '${minutes ~/ 60} h'
+    : '${minutes ~/ 60} h ${minutes % 60}';
+
+String describeTheftWatch(TheftWatch watch) => [
+  if (watch.speedLimitKmh case final speed?) 'plus de $speed km/h',
+  if (watch.silenceMinutes case final minutes?)
+    'muet ${formatMinutes(minutes)}',
+  if (watch.batteryMinPct case final pct?) 'batterie $pct %',
+].join(' · ');
+
+class _TheftWatchSheet extends StatefulWidget {
+  const _TheftWatchSheet({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  @override
+  State<_TheftWatchSheet> createState() => _TheftWatchSheetState();
+}
+
+class _TheftWatchSheetState extends State<_TheftWatchSheet> {
+  static const _speeds = [8, 12, 20, 40, 80];
+  static const _silences = [60, 120, 240, 480, 1440];
+  static const _batteries = [10, 20, 30];
+
+  late final TheftWatch _suggested = TheftWatch.suggestedFor(
+    widget.tracker.type,
+  );
+  late TheftWatch _watch = widget.tracker.theftWatch ?? _suggested;
+  bool _saving = false;
+
+  Future<void> _save(TheftWatch watch) async {
+    setState(() => _saving = true);
+    try {
+      await widget.store.setTheftWatch(widget.tracker, watch);
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _row({
+    required String title,
+    required String help,
+    required int? value,
+    required List<int> choices,
+    required String Function(int) label,
+    required int fallback,
+    required void Function(int?) onChanged,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(title),
+        subtitle: Text(help),
+        value: value != null,
+        onChanged: (on) => onChanged(on ? fallback : null),
+      ),
+      if (value != null)
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final choice in choices)
+              ChoiceChip(
+                label: Text(label(choice)),
+                selected: value == choice,
+                onSelected: (_) => onChanged(choice),
+              ),
+          ],
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Protection contre le vol',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Chaque alerte part une seule fois, puis se réarme quand tout '
+            'redevient normal.',
+          ),
+          _row(
+            title: 'Vitesse de véhicule',
+            help: 'Un animal qui va plus vite est dans un camion.',
+            value: _watch.speedLimitKmh,
+            choices: _speeds,
+            label: (v) => '$v km/h',
+            fallback: 12,
+            onChanged: (v) =>
+                setState(() => _watch = _watch.copyWith(speedLimitKmh: () => v)),
+          ),
+          _row(
+            title: 'Collier muet',
+            help: 'Plus de position : collier arraché, cassé ou vide.',
+            value: _watch.silenceMinutes,
+            choices: _silences,
+            label: formatMinutes,
+            fallback: 240,
+            onChanged: (v) => setState(
+              () => _watch = _watch.copyWith(silenceMinutes: () => v),
+            ),
+          ),
+          _row(
+            title: 'Batterie faible',
+            help: 'Pour recharger avant la coupure.',
+            value: _watch.batteryMinPct,
+            choices: _batteries,
+            label: (v) => '$v %',
+            fallback: 20,
+            onChanged: (v) => setState(
+              () => _watch = _watch.copyWith(batteryMinPct: () => v),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_watch != _suggested)
+            TextButton(
+              onPressed: () => setState(() => _watch = _suggested),
+              child: const Text('Réglages conseillés'),
+            ),
+          FilledButton(
+            onPressed: _saving ? null : () => _save(_watch),
+            child: Text(_watch.isEmpty ? 'Tout désactiver' : 'Enregistrer'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 String formatMeters(int meters) =>

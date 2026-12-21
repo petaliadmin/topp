@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/tracker.dart';
+import 'package:topp/domain/zone.dart';
 
 void main() {
   test('chaque domaine propose ses propres types, sans doublon', () {
@@ -20,6 +21,20 @@ void main() {
     expect(AppDomain.tryParse('elevage'), AppDomain.elevage);
     expect(AppDomain.tryParse('chasse'), isNull);
     expect(AppDomain.tryParse(null), isNull);
+  });
+
+  test('un vol probable passe avant une batterie faible', () {
+    expect(AlertKind.sos.severity, AlertSeverity.critical);
+    expect(AlertKind.speeding.severity, AlertSeverity.critical);
+    expect(AlertKind.nightMovement.severity, AlertSeverity.critical);
+    expect(AlertKind.silent.severity, AlertSeverity.warning);
+    expect(AlertKind.lowBattery.severity, AlertSeverity.info);
+  });
+
+  test('pas de limite de vitesse conseillée pour un véhicule', () {
+    expect(TheftWatch.suggestedFor(TrackerType.moto).speedLimitKmh, isNull);
+    expect(TheftWatch.suggestedFor(TrackerType.cattle).speedLimitKmh, 12);
+    expect(TheftWatch.fromJson({'speedLimitKmh': null}), isNull);
   });
 
   test('tout type reste accessible depuis au moins un domaine', () {

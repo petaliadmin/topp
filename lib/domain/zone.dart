@@ -1,4 +1,5 @@
 import 'geo.dart';
+import 'tracker.dart';
 
 /// Autorisée : alerte à la sortie (pâturage). Interdite : alerte à
 /// l'entrée (champ cultivé, route, forêt classée).
@@ -144,6 +145,78 @@ class ZoneDraft {
       'activeUntil': activeUntil,
     },
   };
+}
+
+/// Protection contre le vol ; un réglage nul est désactivé.
+class TheftWatch {
+  const TheftWatch({this.speedLimitKmh, this.silenceMinutes, this.batteryMinPct});
+
+  /// Au-delà, l'animal est dans un véhicule.
+  final int? speedLimitKmh;
+
+  /// Sans position depuis ce délai : collier arraché, cassé ou vide.
+  final int? silenceMinutes;
+  final int? batteryMinPct;
+
+  bool get isEmpty =>
+      speedLimitKmh == null && silenceMinutes == null && batteryMinPct == null;
+
+  /// Réglages conseillés selon ce qu'on suit.
+  static TheftWatch suggestedFor(TrackerType type) => switch (type) {
+    TrackerType.cattle || TrackerType.animal => const TheftWatch(
+      speedLimitKmh: 12,
+      silenceMinutes: 240,
+      batteryMinPct: 20,
+    ),
+    TrackerType.person => const TheftWatch(
+      silenceMinutes: 240,
+      batteryMinPct: 20,
+    ),
+    TrackerType.boat => const TheftWatch(
+      silenceMinutes: 180,
+      batteryMinPct: 20,
+    ),
+    _ => const TheftWatch(silenceMinutes: 120, batteryMinPct: 20),
+  };
+
+  TheftWatch copyWith({
+    int? Function()? speedLimitKmh,
+    int? Function()? silenceMinutes,
+    int? Function()? batteryMinPct,
+  }) => TheftWatch(
+    speedLimitKmh: speedLimitKmh == null ? this.speedLimitKmh : speedLimitKmh(),
+    silenceMinutes: silenceMinutes == null
+        ? this.silenceMinutes
+        : silenceMinutes(),
+    batteryMinPct: batteryMinPct == null ? this.batteryMinPct : batteryMinPct(),
+  );
+
+  static TheftWatch? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    int? read(String key) => (json[key] as num?)?.toInt();
+    final watch = TheftWatch(
+      speedLimitKmh: read('speedLimitKmh'),
+      silenceMinutes: read('silenceMinutes'),
+      batteryMinPct: read('batteryMinPct'),
+    );
+    return watch.isEmpty ? null : watch;
+  }
+
+  Map<String, Object?> toJson() => {
+    'speedLimitKmh': speedLimitKmh,
+    'silenceMinutes': silenceMinutes,
+    'batteryMinPct': batteryMinPct,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is TheftWatch &&
+      other.speedLimitKmh == speedLimitKmh &&
+      other.silenceMinutes == silenceMinutes &&
+      other.batteryMinPct == batteryMinPct;
+
+  @override
+  int get hashCode => Object.hash(speedLimitKmh, silenceMinutes, batteryMinPct);
 }
 
 /// Surveillance de nuit : alerte si l'animal s'éloigne de plus de

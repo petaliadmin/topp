@@ -308,6 +308,7 @@ class AppStore extends ChangeNotifier {
         kind: item.kind,
         time: item.time,
         zoneName: item.zoneName,
+        detail: item.detail,
         place: lat == null || lng == null
             ? 'lieu inconnu'
             : places.describe(lat, lng),
@@ -476,6 +477,18 @@ class AppStore extends ChangeNotifier {
     trackers = [
       for (final t in trackers)
         t.id == tracker.id ? t.copyWith(nightWatch: () => watch) : t,
+    ];
+    notifyListeners();
+  }
+
+  /// Protection contre le vol ; tout à nul l'arrête. Lève [ApiException].
+  Future<void> setTheftWatch(Tracker tracker, TheftWatch watch) async {
+    await _requireApi(tracker).setTheftWatch(tracker.id, watch);
+    final kept = watch.isEmpty ? null : watch;
+    await db.saveTheftWatch(tracker.id, kept);
+    trackers = [
+      for (final t in trackers)
+        t.id == tracker.id ? t.copyWith(theftWatch: () => kept) : t,
     ];
     notifyListeners();
   }

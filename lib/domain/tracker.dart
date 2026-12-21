@@ -46,6 +46,7 @@ class Tracker {
     this.returnBy,
     this.zones = const [],
     this.nightWatch,
+    this.theftWatch,
   });
 
   final String id;
@@ -73,6 +74,9 @@ class Tracker {
   /// Surveillance des déplacements de nuit (compte uniquement).
   final NightWatch? nightWatch;
 
+  /// Protection contre le vol (compte uniquement).
+  final TheftWatch? theftWatch;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -84,6 +88,7 @@ class Tracker {
     DateTime? Function()? returnBy,
     List<Zone>? zones,
     NightWatch? Function()? nightWatch,
+    TheftWatch? Function()? theftWatch,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -96,6 +101,7 @@ class Tracker {
     returnBy: returnBy == null ? this.returnBy : returnBy(),
     zones: zones ?? this.zones,
     nightWatch: nightWatch == null ? this.nightWatch : nightWatch(),
+    theftWatch: theftWatch == null ? this.theftWatch : theftWatch(),
   );
 }
 
@@ -127,7 +133,40 @@ class Fix {
       !(lat == 0 && lng == 0);
 }
 
-enum AlertKind { leftZone, enteredZone, sos, notReturned, nightMovement }
+enum AlertKind {
+  leftZone,
+  enteredZone,
+  sos,
+  notReturned,
+  nightMovement,
+  speeding,
+  silent,
+  lowBattery,
+}
+
+/// Gravité, pour ne pas tout mettre au même niveau.
+enum AlertSeverity {
+  critical('Urgent'),
+  warning('À vérifier'),
+  info('Information');
+
+  const AlertSeverity(this.label);
+
+  final String label;
+}
+
+extension AlertKindSeverity on AlertKind {
+  AlertSeverity get severity => switch (this) {
+    AlertKind.sos ||
+    AlertKind.nightMovement ||
+    AlertKind.speeding => AlertSeverity.critical,
+    AlertKind.leftZone ||
+    AlertKind.enteredZone ||
+    AlertKind.notReturned ||
+    AlertKind.silent => AlertSeverity.warning,
+    AlertKind.lowBattery => AlertSeverity.info,
+  };
+}
 
 class TrackerAlert {
   const TrackerAlert({
@@ -137,7 +176,11 @@ class TrackerAlert {
     required this.place,
     this.serverId,
     this.zoneName,
+    this.detail,
   });
+
+  /// Précision lisible : « 62 km/h », « 19 % », « 950 m ».
+  final String? detail;
 
   /// Zone concernée, quand elle a un nom (« Champ de Modou »).
   final String? zoneName;
