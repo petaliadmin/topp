@@ -7,6 +7,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 RES = ROOT / 'android/app/src/main/res'
 INDIGO, SABLE, SABLE_SOMBRE = '#FF24307A', '#FFF7F1E7', '#FF16120E'
 SOLEIL, LATERITE = '#FFF2B134', '#FFB54A24'
+# Graine de Pétalia : vert, éclairci sur l'indigo et les fonds sombres.
+VERT, VERT_CLAIR = '#FF1D7347', '#FF62D29B'
 CX, CY, R, TIP = 256.0, 212.0, 164.0, 478.0
 
 
@@ -72,7 +74,7 @@ def main():
     oy = 54 - 30 + (CY - (CY - R)) * s
     (RES / 'drawable').mkdir(exist_ok=True)
     (RES / 'drawable/ic_launcher_foreground.xml').write_text(
-        vector(mark_paths(s, 54, oy, SABLE, INDIGO, SOLEIL)))
+        vector(mark_paths(s, 54, oy, SABLE, INDIGO, VERT_CLAIR)))
     mono = [('hole', '#FFFFFFFF', pin(s, 54, oy) + ' ' + loz(0.51 * R, 0.63 * R, s, 54, oy)),
             ('path', '#FFFFFFFF', loz(0.22 * R, 0.27 * R, s, 54, oy))]
     (RES / 'drawable/ic_launcher_monochrome.xml').write_text(vector(mono))
@@ -80,10 +82,10 @@ def main():
     s2 = 96 / (TIP - (CY - R))
     oy2 = 54 - 48 + R * s2
     (RES / 'drawable/ic_splash_mark.xml').write_text(
-        vector(mark_paths(s2, 54, oy2, INDIGO, SABLE, INDIGO)))
+        vector(mark_paths(s2, 54, oy2, INDIGO, SABLE, VERT)))
     (RES / 'drawable-night').mkdir(exist_ok=True)
     (RES / 'drawable-night/ic_splash_mark.xml').write_text(
-        vector(mark_paths(s2, 54, oy2, SABLE, INDIGO, SOLEIL)))
+        vector(mark_paths(s2, 54, oy2, SABLE, INDIGO, VERT_CLAIR)))
 
     # Anciens lanceurs (Android 7 et avant) : PNG carré arrondi.
     svg = (ROOT / 'tool/brand/topp-icone-app.svg').read_text()

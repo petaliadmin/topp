@@ -15,7 +15,7 @@ abstract final class ToppColors {
   static const indigo = Color(0xFF24307A);
   static const trait = Color(0xFF8A7D6B);
   static const filet = Color(0xFFE3D7C3);
-  static const succes = Color(0xFF1D7347);
+  static const succes = vertPetalia;
   static const attention = Color(0xFF8A5300);
   static const danger = Color(0xFFB3261E);
   static const fondDanger = Color(0xFFFBE4DF);
@@ -30,7 +30,7 @@ abstract final class ToppColors {
   static const indigoSombre = Color(0xFFAEB8FF);
   static const traitSombre = Color(0xFF7A6E60);
   static const filetSombre = Color(0xFF3A3128);
-  static const succesSombre = Color(0xFF62D29B);
+  static const succesSombre = vertPetaliaClair;
   static const dangerSombre = Color(0xFFFF8A7A);
   static const fondDangerSombre = Color(0xFF3A1A16);
   static const fondAttentionSombre = Color(0xFF33270F);
@@ -44,6 +44,12 @@ abstract final class ToppColors {
 
   /// Terre du Sahel : décor seulement, jamais pour un état.
   static const laterite = Color(0xFFB54A24);
+
+  /// Le vert de Pétalia : graine du logo, signature, ce qui va bien.
+  static const vertPetalia = Color(0xFF1D7347);
+
+  /// Le même vert, éclairci pour les fonds sombres et l'indigo.
+  static const vertPetaliaClair = Color(0xFF62D29B);
 }
 
 /// Rayons de l'identité.

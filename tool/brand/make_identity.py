@@ -1,8 +1,8 @@
 """Génère les SVG de l'identité Topp (logo, icône d'app, motif, icônes)."""
 import math, os
 OUT = '/home/claude/brand/svg'
-C = dict(indigo='#24307A', laterite='#B9502A', soleil='#F2B134', sable='#F7F1E7',
-         nuit='#1C1712', vert='#1F7A4D')
+C = dict(indigo='#24307A', laterite='#B54A24', soleil='#F2B134', sable='#F7F1E7',
+         nuit='#1C1712', vert='#1D7347', vert_clair='#62D29B')
 
 def pin_path(cx, cy, r, tip_y):
     """Repère : cercle prolongé par deux tangentes jusqu'à la pointe."""
@@ -66,13 +66,13 @@ def lockup(ink, mark_svg_inner, w=1500):
 def write(name, svg):
     with open(os.path.join(OUT, name), 'w') as f: f.write(svg)
 
-write('topp-repere.svg', mark(C['indigo'], C['sable'], C['indigo'], C['soleil'], C['laterite']))
-write('topp-repere-sombre.svg', mark(C['sable'], C['indigo'], C['soleil'], C['soleil'], C['laterite']))
+write('topp-repere.svg', mark(C['indigo'], C['sable'], C['vert'], C['soleil'], C['laterite']))
+write('topp-repere-sombre.svg', mark(C['sable'], C['indigo'], C['vert_clair'], C['soleil'], C['laterite']))
 write('topp-repere-mono.svg', mark(C['nuit'], '#FFFFFF', C['nuit'], '#FFFFFF', C['nuit']))
-write('topp-mot.svg', wordmark(C['nuit'], C['laterite']))
-write('topp-mot-clair.svg', wordmark(C['sable'], C['soleil']))
+write('topp-mot.svg', wordmark(C['nuit'], C['vert']))
+write('topp-mot-clair.svg', wordmark(C['sable'], C['vert_clair']))
 # Icône d'app : fond indigo, repère sable
-write('topp-icone-app.svg', mark(C['sable'], C['indigo'], C['soleil'], C['soleil'], C['laterite'], bg=C['indigo'], cy=206, r=142, tip=438).replace('viewBox="0 0 512 512"','viewBox="0 0 512 512"'))
+write('topp-icone-app.svg', mark(C['sable'], C['indigo'], C['vert_clair'], C['soleil'], C['laterite'], bg=C['indigo'], cy=206, r=142, tip=438).replace('viewBox="0 0 512 512"','viewBox="0 0 512 512"'))
 
 # ---------------------------------------------------------------- icônes
 # Grille 24, trait 2, bouts et angles arrondis, couleur héritée (currentColor).
@@ -117,8 +117,8 @@ write('topp-frise.svg', motif())
 # ---------------------------------------------------------------- signature
 def lockup(dark=False, w=1460, h=512):
     m = mark(C['sable'] if dark else C['indigo'], C['indigo'] if dark else C['sable'],
-             C['soleil'] if dark else C['indigo'], C['soleil'], C['laterite'])
-    word = wordmark(C['sable'] if dark else C['nuit'], C['soleil'] if dark else C['laterite'])
+             C['vert_clair'] if dark else C['vert'], C['soleil'], C['laterite'])
+    word = wordmark(C['sable'] if dark else C['nuit'], C['vert_clair'] if dark else C['vert'])
     inner_m = re.sub(r'^<svg[^>]*>|</svg>$', '', m)
     inner_w = re.sub(r'^<svg[^>]*>|</svg>$', '', word)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'

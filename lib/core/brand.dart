@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// Le repère tissé, logo de Topp : une épingle de carte, un œil en losange
-/// (pagne manjak) et une pointe rayée comme la proue d'une pirogue.
+/// (pagne manjak) avec la graine verte de Pétalia au cœur, et une pointe
+/// rayée comme la proue d'une pirogue.
 /// Dessiné ici plutôt qu'en image : net à toute taille, sans fichier.
 class ToppMark extends StatelessWidget {
   const ToppMark({this.size = 56, this.onDark = false, super.key});
 
   final double size;
 
-  /// Sur fond sombre : corps sable, cœur soleil.
+  /// Sur fond sombre : corps sable, graine vert clair.
   final bool onDark;
 
   @override
@@ -60,7 +61,7 @@ class _MarkPainter extends CustomPainter {
     canvas.scale(size.width / 512);
     final body = onDark ? ToppColors.sable : ToppColors.indigoMarque;
     final eye = onDark ? ToppColors.indigoMarque : ToppColors.sable;
-    final core = onDark ? ToppColors.soleil : ToppColors.indigoMarque;
+    final core = onDark ? ToppColors.vertPetaliaClair : ToppColors.vertPetalia;
     final pin = pinPath();
     canvas.drawPath(pin, Paint()..color = body);
     const h = _tip - (_cy - _r);
@@ -127,4 +128,30 @@ class _FrisePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FrisePainter old) => false;
+}
+
+/// « Une application Pétalia » : la marque mère, en bas des Réglages.
+class PetaliaSignature extends StatelessWidget {
+  const PetaliaSignature({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Text.rich(
+      TextSpan(
+        text: 'Une application ',
+        children: [
+          TextSpan(
+            text: 'Pétalia',
+            style: TextStyle(
+              color: scheme.online,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+    );
+  }
 }

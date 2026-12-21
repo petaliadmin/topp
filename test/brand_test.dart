@@ -62,4 +62,16 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets('la signature nomme Pétalia, en vert', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: toppTheme(Brightness.light),
+        home: const Scaffold(body: PetaliaSignature()),
+      ),
+    );
+    expect(find.textContaining('Une application Pétalia', findRichText: true),
+        findsOneWidget);
+    expect(ToppColors.succes, ToppColors.vertPetalia);
+  });
 }
