@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../domain/protocol.dart';
 import '../domain/tracker.dart';
+import '../domain/zone.dart';
 
 /// Base locale : l'application fonctionne entièrement sans réseau.
 class AppDatabase {
@@ -19,7 +22,7 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
         onUpgrade: _upgrade,
@@ -39,7 +42,7 @@ class AppDatabase {
         is_this_phone INTEGER NOT NULL DEFAULT 0,
         is_owner INTEGER NOT NULL DEFAULT 1,
         fence_lat REAL, fence_lng REAL, fence_km REAL,
-        return_by INTEGER
+        return_by INTEGER, zones_json TEXT
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
     await db.execute('''
@@ -58,7 +61,7 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tracker_id TEXT NOT NULL REFERENCES trackers(id) ON DELETE CASCADE,
         kind TEXT NOT NULL, time INTEGER NOT NULL, place TEXT NOT NULL,
-        server_id INTEGER
+        server_id INTEGER, zone_name TEXT
       )''');
     await _alertIndex(db);
     await db.execute(
@@ -83,6 +86,10 @@ class AppDatabase {
       await db.execute('ALTER TABLE alerts ADD COLUMN server_id INTEGER');
       await _alertIndex(db);
     }
+    if (from < 4) {
+      await db.execute('ALTER TABLE trackers ADD COLUMN zones_json TEXT');
+      await db.execute('ALTER TABLE alerts ADD COLUMN zone_name TEXT');
+    }
   }
 
   Future<void> close() => _db.close();
@@ -100,13 +107,14 @@ class AppDatabase {
   /// son heure de retour, sans toucher au fait que ce soit ce téléphone.
   Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
     'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner,'
-    ' fence_lat, fence_lng, fence_km, return_by)'
-    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ' fence_lat, fence_lng, fence_km, return_by, zones_json)'
+    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
     ' type = excluded.type, protocol = excluded.protocol,'
     ' identifier = excluded.identifier, is_owner = excluded.is_owner,'
     ' fence_lat = excluded.fence_lat, fence_lng = excluded.fence_lng,'
-    ' fence_km = excluded.fence_km, return_by = excluded.return_by',
+    ' fence_km = excluded.fence_km, return_by = excluded.return_by,'
+    ' zones_json = excluded.zones_json',
     [
       t.id,
       t.name,
@@ -118,8 +126,32 @@ class AppDatabase {
       t.fence?.lng,
       t.fence?.radiusKm,
       t.returnBy?.millisecondsSinceEpoch,
+      _zonesToJson(t.zones),
     ],
   );
+
+  Future<void> saveZones(String trackerId, List<Zone> zones) => _db.update(
+    'trackers',
+    {'zones_json': _zonesToJson(zones)},
+    where: 'id = ?',
+    whereArgs: [trackerId],
+  );
+
+  static String? _zonesToJson(List<Zone> zones) => zones.isEmpty
+      ? null
+      : jsonEncode([for (final z in zones) z.toJson()]);
+
+  static List<Zone> _zonesFromJson(Object? source) {
+    if (source is! String) return const [];
+    try {
+      return [
+        for (final item in jsonDecode(source) as List<dynamic>)
+          ?Zone.fromJson(item),
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
 
   Future<void> saveReturnBy(String trackerId, DateTime? value) => _db.update(
     'trackers',
@@ -264,6 +296,7 @@ class AppDatabase {
       'time': a.time.millisecondsSinceEpoch,
       'place': a.place,
       'server_id': a.serverId,
+      'zone_name': a.zoneName,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     return id > 0;
   }
@@ -287,6 +320,7 @@ class AppDatabase {
           time: _time(r['time']),
           place: r['place']! as String,
           serverId: r['server_id'] as int?,
+          zoneName: r['zone_name'] as String?,
         ),
     ];
   }
@@ -319,6 +353,7 @@ class AppDatabase {
     'is_owner': t.isOwner ? 1 : 0,
     ..._fenceToRow(t.fence),
     'return_by': t.returnBy?.millisecondsSinceEpoch,
+    'zones_json': _zonesToJson(t.zones),
   };
 
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
@@ -338,6 +373,7 @@ class AppDatabase {
       isThisPhone: r['is_this_phone'] == 1,
       isOwner: r['is_owner'] != 0,
       returnBy: r['return_by'] == null ? null : _time(r['return_by']),
+      zones: _zonesFromJson(r['zones_json']),
       fence: km == null
           ? null
           : GeoFence(

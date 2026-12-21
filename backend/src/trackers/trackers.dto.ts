@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
 import { PROTOCOLS, Protocol, TRACKER_TYPES, TrackerType } from './identifiers';
+import { ZoneDto } from '../zones/zones.dto';
 
 export class CreateTrackerDto {
   @ApiProperty({ example: 'Jakarta de Modou' })
@@ -64,4 +65,6 @@ export class TrackerDto {
   geofence!: GeofenceDto | null;
   @ApiPropertyOptional({ nullable: true, description: 'Heure de retour prévue' })
   returnBy!: string | null;
+  @ApiProperty({ type: [ZoneDto], description: 'Toutes les zones actives' })
+  zones!: ZoneDto[];
 }

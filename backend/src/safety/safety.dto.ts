@@ -45,8 +45,10 @@ export class AlertsQueryDto {
 export class AlertDto {
   @ApiProperty() id!: number;
   @ApiProperty() trackerId!: string;
-  @ApiProperty({ enum: ['left_zone', 'sos', 'not_returned'] })
-  kind!: 'left_zone' | 'sos' | 'not_returned';
+  @ApiProperty({ enum: ['left_zone', 'entered_zone', 'sos', 'not_returned'] })
+  kind!: 'left_zone' | 'entered_zone' | 'sos' | 'not_returned';
+  @ApiPropertyOptional({ nullable: true, description: 'Zone concernée, si elle a un nom' })
+  zoneName!: string | null;
   @ApiProperty() occurredAt!: string;
   @ApiPropertyOptional({ nullable: true }) lat!: number | null;
   @ApiPropertyOptional({ nullable: true }) lng!: number | null;

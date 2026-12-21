@@ -1,0 +1,126 @@
+import 'geo.dart';
+
+/// Autorisée : alerte à la sortie (pâturage). Interdite : alerte à
+/// l'entrée (champ cultivé, route, forêt classée).
+enum ZoneKind { allowed, forbidden }
+
+typedef ZonePoint = ({double lat, double lng});
+
+/// Zone surveillée par le serveur : dessinée (polygone) ou ronde.
+class Zone {
+  const Zone({
+    required this.id,
+    required this.kind,
+    this.name,
+    this.points = const [],
+    this.center,
+    this.radiusM,
+    this.isViolated = false,
+    this.isPrimary = false,
+    this.confirmations = 2,
+  });
+
+  final String id;
+  final String? name;
+  final ZoneKind kind;
+
+  /// Sommets d'une zone dessinée, sans répéter le premier.
+  final List<ZonePoint> points;
+  final ZonePoint? center;
+  final int? radiusM;
+
+  /// Hors d'une zone autorisée, ou dans une zone interdite, d'après le
+  /// serveur.
+  final bool isViolated;
+
+  /// La zone ronde unique de l'ancien réglage « M'alerter s'il sort ».
+  final bool isPrimary;
+
+  /// Positions de suite nécessaires pour changer d'état.
+  final int confirmations;
+
+  bool get isPolygon => points.length >= 3;
+
+  bool contains(double lat, double lng) {
+    if (isPolygon) return pointInPolygon(lat, lng, points);
+    final c = center;
+    final r = radiusM;
+    if (c == null || r == null) return false;
+    return distanceKm(c.lat, c.lng, lat, lng) * 1000 <= r;
+  }
+
+  static Zone? fromJson(Object? json) {
+    if (json case {
+      'id': final String id,
+      'kind': final String kind,
+    }) {
+      final map = json as Map<String, dynamic>;
+      final zoneKind = ZoneKind.values.asNameMap()[kind];
+      if (zoneKind == null) return null;
+      final points = <ZonePoint>[
+        for (final p in (map['points'] as List<dynamic>?) ?? const [])
+          if (p case {'lat': final num lat, 'lng': final num lng})
+            (lat: lat.toDouble(), lng: lng.toDouble()),
+      ];
+      final center = switch (map['center']) {
+        {'lat': final num lat, 'lng': final num lng} => (
+          lat: lat.toDouble(),
+          lng: lng.toDouble(),
+        ),
+        _ => null,
+      };
+      final radius = (map['radiusM'] as num?)?.toInt();
+      if (points.length < 3 && (center == null || radius == null)) return null;
+      return Zone(
+        id: id,
+        kind: zoneKind,
+        name: map['name'] as String?,
+        points: points.length >= 3 ? points : const [],
+        center: points.length >= 3 ? null : center,
+        radiusM: points.length >= 3 ? null : radius,
+        isViolated: map['isViolated'] == true,
+        isPrimary: map['isPrimary'] == true,
+        confirmations: (map['confirmations'] as num?)?.toInt() ?? 2,
+      );
+    }
+    return null;
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    if (isPolygon)
+      'points': [
+        for (final p in points) {'lat': p.lat, 'lng': p.lng},
+      ]
+    else ...{
+      'center': {'lat': center?.lat, 'lng': center?.lng},
+      'radiusM': radiusM,
+    },
+    'isViolated': isViolated,
+    'isPrimary': isPrimary,
+    'confirmations': confirmations,
+  };
+}
+
+/// Ce que l'utilisateur vient de dessiner, avant l'envoi au serveur.
+class ZoneDraft {
+  const ZoneDraft({
+    required this.name,
+    required this.kind,
+    required this.points,
+  });
+
+  final String name;
+  final ZoneKind kind;
+  final List<ZonePoint> points;
+
+  Map<String, Object?> toJson() => {
+    'name': name.trim(),
+    'kind': kind.name,
+    'points': [
+      for (final p in points) {'lat': p.lat, 'lng': p.lng},
+    ],
+  };
+}

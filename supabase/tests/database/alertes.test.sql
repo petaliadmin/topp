@@ -40,7 +40,7 @@ select is(pg_temp.exits(), 1, 'pas de nouvelle alerte tant qu’il reste dehors'
 -- Une position ancienne, reçue en retard, ne compte pas.
 select pg_temp.position(0, -17.12, 14.918);
 select is(
-  (select is_outside from public.geofences
+  (select is_violated from public.geofences
    where tracker_id = '20000000-0000-4000-8000-0000000000c1'),
   true, 'une position en retard ne fait pas croire au retour'
 );

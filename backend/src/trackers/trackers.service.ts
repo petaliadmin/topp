@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Database, PgError, pgErrorCode } from '../database/database.module';
+import { fetchZones } from '../zones/zone-rows';
 import { isValidIdentifier } from './identifiers';
 import { CreateTrackerDto, TrackerDto } from './trackers.dto';
 
@@ -30,7 +31,7 @@ interface TrackerRow {
   zone_lat: number | null;
   zone_lng: number | null;
   radius_m: number | null;
-  is_outside: boolean | null;
+  is_violated: boolean | null;
 }
 
 const SELECT_TRACKERS = `
@@ -41,11 +42,11 @@ const SELECT_TRACKERS = `
          lp.speed_kmh, lp.heading, lp.battery, t.return_by,
          extensions.st_y(g.center::extensions.geometry) as zone_lat,
          extensions.st_x(g.center::extensions.geometry) as zone_lng,
-         g.radius_m, g.is_outside
+         g.radius_m, g.is_violated
   from public.trackers t
   join public.tracker_members m on m.tracker_id = t.id and m.user_id = $1
   left join public.last_positions lp on lp.tracker_id = t.id
-  left join public.geofences g on g.tracker_id = t.id and g.is_active`;
+  left join public.geofences g on g.tracker_id = t.id and g.is_active and g.is_primary`;
 
 @Injectable()
 export class TrackersService {
@@ -55,7 +56,11 @@ export class TrackersService {
     const rows = await this.db.query<TrackerRow>(`${SELECT_TRACKERS} order by t.created_at`, [
       userId,
     ]);
-    return rows.map(toDto);
+    const zones = await fetchZones(
+      this.db,
+      rows.map((r) => r.id),
+    );
+    return rows.map((row) => ({ ...toDto(row), zones: zones.get(row.id) ?? [] }));
   }
 
   async create(userId: string, dto: CreateTrackerDto): Promise<TrackerDto> {
@@ -96,7 +101,7 @@ export class TrackersService {
           userId,
           rows[0]!.id,
         ]);
-        return toDto(created.rows[0]!);
+        return { ...toDto(created.rows[0]!), zones: [] };
       });
     } catch (error) {
       if (pgErrorCode(error) === PgError.uniqueViolation) {
@@ -141,7 +146,7 @@ function newPhoneIdentifier(): string {
   return `topp-${randomBytes(12).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x')}`;
 }
 
-function toDto(row: TrackerRow): TrackerDto {
+function toDto(row: TrackerRow): Omit<TrackerDto, 'zones'> {
   return {
     id: row.id,
     name: row.name,
@@ -166,7 +171,7 @@ function toDto(row: TrackerRow): TrackerDto {
             lat: row.zone_lat,
             lng: row.zone_lng,
             radiusM: row.radius_m,
-            isOutside: row.is_outside ?? false,
+            isOutside: row.is_violated ?? false,
           }
         : null,
     returnBy: row.return_by?.toISOString() ?? null,

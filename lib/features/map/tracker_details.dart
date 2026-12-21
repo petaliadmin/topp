@@ -10,9 +10,11 @@ import '../../data/gps_recorder.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
 import '../../domain/tracker.dart';
+import '../../domain/zone.dart';
 import '../services/landmarks_page.dart';
 import 'live_share_sheet.dart';
 import 'tracker_list.dart';
+import 'zone_editor_page.dart';
 
 class TrackerDetails extends StatelessWidget {
   const TrackerDetails({
@@ -66,6 +68,7 @@ class TrackerDetails extends StatelessWidget {
         ],
         if (tracker.isOwner && store.canShareLive(tracker))
           _ReturnTime(store: store, tracker: tracker),
+        if (store.hasZones(tracker)) _Zones(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
@@ -447,6 +450,110 @@ int nearestFenceStep(double km) {
 
 String formatRadius(double km) =>
     km < 1 ? '${(km * 1000).round()} m' : '${km.round()} km';
+
+/// Zones dessinées : pâturages, champs interdits… surveillées par le
+/// serveur, une alerte à la sortie ou à l'entrée.
+class _Zones extends StatelessWidget {
+  const _Zones({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  Future<void> _edit(BuildContext context, [Zone? zone]) => Navigator.of(
+    context,
+  ).push(
+    MaterialPageRoute<bool>(
+      builder: (_) =>
+          ZoneEditorPage(store: store, tracker: tracker, zone: zone),
+    ),
+  );
+
+  Future<void> _delete(BuildContext context, Zone zone) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Supprimer « ${zone.name ?? 'la zone'} » ?'),
+        content: const Text('Il n’y aura plus d’alerte pour cette zone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false) || !context.mounted) return;
+    try {
+      await store.deleteZone(tracker, zone);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final editable = store.canEditZones(tracker);
+    final zones = [for (final z in tracker.zones) if (!z.isPrimary) z];
+    final domain = store.activeDomain;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Zones'),
+        if (zones.isEmpty)
+          Text(
+            editable
+                ? 'Dessinez le ${domain.allowedZone.toLowerCase()} pour être '
+                      'prévenu s’il en sort, ou un lieu interdit pour être '
+                      'prévenu s’il y entre.'
+                : 'Aucune zone dessinée.',
+          ),
+        for (final zone in zones)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              zone.kind == ZoneKind.allowed ? Icons.fence : Icons.block,
+              color: zone.kind == ZoneKind.allowed
+                  ? scheme.primary
+                  : scheme.error,
+            ),
+            title: Text(zone.name ?? 'Zone'),
+            subtitle: Text(
+              [
+                zone.kind == ZoneKind.allowed
+                    ? 'Alerte à la sortie'
+                    : 'Alerte à l’entrée',
+                if (zone.isViolated)
+                  zone.kind == ZoneKind.allowed
+                      ? 'dehors en ce moment'
+                      : 'dedans en ce moment',
+              ].join(' · '),
+            ),
+            onTap: editable ? () => _edit(context, zone) : null,
+            trailing: editable
+                ? IconButton(
+                    tooltip: 'Supprimer ${zone.name ?? 'la zone'}',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(context, zone),
+                  )
+                : null,
+          ),
+        if (editable) ...[
+          const SizedBox(height: 4),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.draw_outlined),
+            label: const Text('Dessiner une zone'),
+            onPressed: () => _edit(context),
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 /// Heure de retour prévue : passé ce délai hors de sa zone, tous ceux qui
 /// suivent le traceur sont prévenus, même si le téléphone est hors réseau.

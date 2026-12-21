@@ -10,6 +10,7 @@ import '../../data/app_store.dart';
 import '../../domain/geo.dart';
 import '../../domain/place.dart';
 import '../../domain/tracker.dart';
+import '../../domain/zone.dart';
 import 'tracker_details.dart';
 import 'tracker_list.dart';
 
@@ -198,6 +199,9 @@ class _MapPageState extends State<MapPage> {
     ),
   );
 
+  static Color _zoneColor(Zone zone, ColorScheme scheme) =>
+      zone.kind == ZoneKind.allowed ? scheme.primary : scheme.error;
+
   Widget _buildMap(Tracker? selected) {
     final scheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
@@ -224,8 +228,31 @@ class _MapPageState extends State<MapPage> {
           userAgentPackageName: 'sn.topp.app',
           maxNativeZoom: 19,
         ),
+        PolygonLayer(
+          polygons: [
+            for (final zone in selected?.zones ?? const <Zone>[])
+              if (zone.isPolygon)
+                Polygon(
+                  points: [for (final p in zone.points) LatLng(p.lat, p.lng)],
+                  color: _zoneColor(zone, scheme).withValues(alpha: 0.14),
+                  borderColor: _zoneColor(zone, scheme),
+                  borderStrokeWidth: 2.5,
+                ),
+          ],
+        ),
         CircleLayer(
           circles: [
+            for (final zone in selected?.zones ?? const <Zone>[])
+              if (!zone.isPolygon && !zone.isPrimary)
+                if (zone.center case final c?)
+                  CircleMarker(
+                    point: LatLng(c.lat, c.lng),
+                    radius: (zone.radiusM ?? 0).toDouble(),
+                    useRadiusInMeter: true,
+                    color: _zoneColor(zone, scheme).withValues(alpha: 0.12),
+                    borderColor: _zoneColor(zone, scheme),
+                    borderStrokeWidth: 2,
+                  ),
             if (fence != null)
               CircleMarker(
                 point: LatLng(fence.lat, fence.lng),

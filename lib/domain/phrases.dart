@@ -16,11 +16,22 @@ class Phrase {
 
 /// Textes wolof provisoires : à faire relire et enregistrer par un locuteur
 /// natif avant toute mise en service.
-Phrase alertPhrase(Tracker tracker, AlertKind kind) => switch (kind) {
+Phrase alertPhrase(Tracker tracker, AlertKind kind, {String? zone}) =>
+    switch (kind) {
   AlertKind.leftZone => Phrase(
     wolof:
         '${tracker.type.wolof} génn ${tracker.type.plural ? 'nañu' : 'na'} ci zone bi.',
-    french: '${tracker.name} est sorti de la zone.',
+    french: zone == null
+        ? '${tracker.name} est sorti de la zone.'
+        : '${tracker.name} est sorti de « $zone ».',
+  ),
+  AlertKind.enteredZone => Phrase(
+    wolof:
+        '${tracker.type.wolof} dugg ${tracker.type.plural ? 'nañu' : 'na'} '
+        'ci bërëb bu ñu tere.',
+    french: zone == null
+        ? '${tracker.name} est entré dans une zone interdite.'
+        : '${tracker.name} est entré dans « $zone ».',
   ),
   AlertKind.sos => Phrase(
     wolof: 'Dimbali ma! ${tracker.type.wolof}.',

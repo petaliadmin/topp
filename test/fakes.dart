@@ -58,14 +58,24 @@ class FakeApiServer {
       'lastPosition': lastPosition,
       'geofence': null,
       'returnBy': null,
+      'zones': <Map<String, dynamic>>[],
     };
     return id;
   }
 
+  List<Map<String, dynamic>> zonesOf(String trackerId) =>
+      (trackers[trackerId]!['zones'] as List).cast<Map<String, dynamic>>();
+
   /// Alerte levée par le serveur, comme le ferait la base.
-  int addAlert(String trackerId, String kind, {DateTime? at}) {
+  int addAlert(
+    String trackerId,
+    String kind, {
+    DateTime? at,
+    String? zoneName,
+  }) {
     final id = alerts.length + 1;
     alerts.insert(0, {
+      'zoneName': zoneName,
       'id': id,
       'trackerId': trackerId,
       'kind': kind,
@@ -107,6 +117,24 @@ class FakeApiServer {
       }
       return _json({'domain': domain, 'domainUpdatedAt': null});
     }
+    if (parts case ['zones', final zoneId]) {
+      for (final tracker in trackers.values) {
+        final zones = (tracker['zones'] as List).cast<Map<String, dynamic>>();
+        final index = zones.indexWhere((z) => z['id'] == zoneId);
+        if (index < 0) continue;
+        if (tracker['role'] != 'owner') return _json({}, 403);
+        if (request.method == 'DELETE') {
+          zones.removeAt(index);
+          return http.Response('', 204);
+        }
+        zones[index] = {
+          ...zones[index],
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+        };
+        return _json(zones[index]);
+      }
+      return _json({'message': 'Zone introuvable'}, 404);
+    }
     if (parts case ['share-links', final linkId]
         when request.method == 'DELETE') {
       return shareLinks.remove(linkId) == null
@@ -135,6 +163,19 @@ class FakeApiServer {
         case ('return', 'PUT'):
           tracker['returnBy'] = body['returnBy'];
           return http.Response('', 204);
+        case ('zones', 'POST'):
+          final zones = (tracker['zones'] as List).cast<Map<String, dynamic>>();
+          final zone = {
+            ...body,
+            'id': 'zone-${zones.length + 1}',
+            'trackerId': id,
+            'shape': 'polygon',
+            'isViolated': false,
+            'isPrimary': false,
+            'confirmations': 2,
+          };
+          zones.add(zone);
+          return _json(zone, 201);
         case ('share-links', 'POST'):
           final linkId = 'lien-${shareLinks.length + 1}';
           final expires = DateTime.now().toUtc().add(

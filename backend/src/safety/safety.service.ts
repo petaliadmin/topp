@@ -25,23 +25,25 @@ export class SafetyService {
     await this.trackers.assertOwner(userId, trackerId);
     // L'état de départ suit la dernière position connue : placer une zone
     // ne déclenche pas d'alerte à lui seul.
-    const rows = await this.db.query<{ is_outside: boolean }>(
-      `insert into public.geofences (tracker_id, center, radius_m, is_active, is_outside)
-       values ($1, ${POINT}, $4::int, true,
+    const rows = await this.db.query<{ is_violated: boolean }>(
+      `insert into public.geofences
+         (tracker_id, center, radius_m, is_active, is_primary, is_violated)
+       values ($1, ${POINT}, $4::int, true, true,
                coalesce((select not extensions.st_dwithin(${POINT}, lp.location, $4)
                          from public.last_positions lp where lp.tracker_id = $1), false))
-       on conflict (tracker_id) do update
+       on conflict (tracker_id) where is_primary do update
          set center = excluded.center, radius_m = excluded.radius_m,
-             is_active = true, is_outside = excluded.is_outside
-       returning is_outside`,
+             area = null, is_active = true, streak = 0,
+             is_violated = excluded.is_violated
+       returning is_violated`,
       [trackerId, input.lng, input.lat, input.radiusM],
     );
-    return { lat: input.lat, lng: input.lng, radiusM: input.radiusM, isOutside: rows[0]!.is_outside };
+    return { lat: input.lat, lng: input.lng, radiusM: input.radiusM, isOutside: rows[0]!.is_violated };
   }
 
   async removeGeofence(userId: string, trackerId: string): Promise<void> {
     await this.trackers.assertOwner(userId, trackerId);
-    await this.db.query('delete from public.geofences where tracker_id = $1', [trackerId]);
+    await this.db.query('delete from public.geofences where tracker_id = $1 and is_primary', [trackerId]);
   }
 
   async setReturn(userId: string, trackerId: string, returnBy: string | null, now = new Date()): Promise<void> {
@@ -78,10 +80,11 @@ export class SafetyService {
       tracker_id: string;
       kind: AlertDto['kind'];
       occurred_at: Date;
+      zone_name: string | null;
       lat: number | null;
       lng: number | null;
     }>(
-      `select a.id, a.tracker_id, a.kind, a.occurred_at,
+      `select a.id, a.tracker_id, a.kind, a.occurred_at, a.details->>'zone_name' as zone_name,
               extensions.st_y(a.location::extensions.geometry) as lat,
               extensions.st_x(a.location::extensions.geometry) as lng
        from public.alerts a
@@ -95,6 +98,7 @@ export class SafetyService {
       trackerId: r.tracker_id,
       kind: r.kind,
       occurredAt: r.occurred_at.toISOString(),
+      zoneName: r.zone_name,
       lat: r.lat,
       lng: r.lng,
     }));
