@@ -43,17 +43,14 @@ class TrackerList extends StatelessWidget {
       children: [
         const SheetHandle(),
         Text(
-          needle.isEmpty ? 'Mes traceurs' : 'Résultats',
+          needle.isEmpty ? store.activeDomain.listTitle : 'Résultats',
           style: theme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         if (store.trackers.isEmpty && needle.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'Aucun traceur pour l’instant. Commencez par suivre ce '
-              'téléphone : c’est gratuit et sans matériel.',
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(store.activeDomain.emptyText),
           ),
         for (final tracker in trackers)
           _TrackerTile(
@@ -79,7 +76,7 @@ class TrackerList extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: onAdd,
-            child: const Text('Ajouter un traceur'),
+            child: Text(store.activeDomain.addLabel),
           ),
         ],
       ],

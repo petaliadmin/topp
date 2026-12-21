@@ -4,6 +4,7 @@ import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../data/sync_service.dart';
 import '../../domain/phone_number.dart';
+import '../domain/domain_picker_page.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({required this.store, super.key});
@@ -62,6 +63,19 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         const SectionTitle('Compte'),
         _buildAccount(),
+        const SectionTitle('Domaine'),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.dashboard_customize_outlined),
+          title: Text(_store.activeDomain.label),
+          subtitle: Text(_store.activeDomain.tagline),
+          trailing: const Text('Changer'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => DomainPickerPage(store: _store, changing: true),
+            ),
+          ),
+        ),
         const SectionTitle('Contact de confiance'),
         TextField(
           controller: _contact,

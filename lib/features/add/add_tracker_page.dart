@@ -31,7 +31,8 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
   final _sim = TextEditingController();
 
   int _step = 0;
-  TrackerType _type = TrackerType.moto;
+  late TrackerType _type = _store.activeDomain.defaultType;
+  bool _allTypes = false;
   LinkProtocol? _protocol;
   DecodedFrame? _decoded;
   bool _frameUnknown = false;
@@ -39,6 +40,15 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
   bool _saving = false;
 
   AppStore get _store => widget.store;
+
+  /// Les types du domaine d'abord ; « Autres » montre le reste.
+  List<TrackerType> get _visibleTypes {
+    final first = _store.activeDomain.types;
+    return [
+      ...first,
+      if (_allTypes) ...TrackerType.values.where((t) => !first.contains(t)),
+    ];
+  }
 
   bool get _canContinue => switch (_step) {
     0 => _type != TrackerType.person || _hasConsent,
@@ -170,7 +180,7 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
       spacing: 10,
       runSpacing: 10,
       children: [
-        for (final type in TrackerType.values)
+        for (final type in _visibleTypes)
           ChoiceChip(
             avatar: Icon(type.icon),
             label: Text(type.label),
@@ -178,6 +188,13 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
             selected: _type == type,
             showCheckmark: false,
             onSelected: (_) => setState(() => _type = type),
+          ),
+        if (!_allTypes)
+          ActionChip(
+            avatar: const Icon(Icons.more_horiz),
+            label: const Text('Autres'),
+            padding: const EdgeInsets.all(12),
+            onPressed: () => setState(() => _allTypes = true),
           ),
       ],
     ),
@@ -188,7 +205,9 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         labelText: 'Nom',
-        hintText: '${_type.label} de Modou',
+        hintText: _type == _store.activeDomain.defaultType
+            ? _store.activeDomain.nameHint
+            : '${_type.label} de Modou',
       ),
     ),
     if (_type == TrackerType.person)

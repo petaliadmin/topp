@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:topp/app.dart';
 import 'package:topp/data/app_store.dart';
+import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/phone_number.dart';
 import 'package:topp/domain/place.dart';
 
@@ -41,6 +42,7 @@ void main() {
       backend: fakeBackend(FakeApiServer(), auth),
     );
     await tester.runAsync(store.load);
+    await tester.runAsync(() => store.setDomain(AppDomain.elevage));
     await tester.pumpWidget(ToppApp(store: store));
     expect(find.text('Bienvenue sur Topp'), findsOneWidget);
 

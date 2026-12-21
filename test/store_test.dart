@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
 import 'package:topp/data/sync_service.dart';
+import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
@@ -159,6 +160,34 @@ void main() {
     expect(await store.shareLinks(store.byId(boat)!), hasLength(1));
     await store.revokeShareLink(store.byId(boat)!, link);
     expect(await store.shareLinks(store.byId(boat)!), isEmpty);
+  });
+
+  test('le domaine choisi avant connexion part sur le compte', () async {
+    await store.load();
+    expect(store.domain, isNull);
+    await store.setDomain(AppDomain.elevage);
+    expect(server.domain, isNull, reason: 'pas encore connecté');
+
+    await store.verifyCode('+221770000001', '123456');
+    await settle();
+    expect(server.domain, 'elevage');
+    expect(store.activeDomain.listTitle, 'Mes troupeaux');
+  });
+
+  test('un nouveau téléphone reprend le domaine du compte', () async {
+    server.domain = 'peche';
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+    expect(store.domain, AppDomain.peche);
+    expect(store.activeDomain.defaultType, TrackerType.boat);
+
+    // Le domaine reste après redémarrage, même sans réseau.
+    server.offline = true;
+    final again = AppStore(db: db, places: const PlaceIndex([]));
+    await again.load();
+    expect(again.domain, AppDomain.peche);
+    again.dispose();
   });
 
   test('un repère personnel sert à décrire les positions', () async {

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/app_domain.dart';
 import '../domain/protocol.dart';
 import '../domain/tracker.dart';
 
@@ -84,6 +85,18 @@ class ToppApi {
 
   static const _timeout = Duration(seconds: 20);
   static const offlineMessage = 'Pas de connexion internet. Réessayez plus tard.';
+
+  /// Domaine enregistré sur le compte, nul s'il n'a jamais été choisi.
+  Future<AppDomain?> domain() async {
+    final body = await _send('GET', '/me');
+    return switch (body) {
+      {'domain': final String value} => AppDomain.tryParse(value),
+      _ => null,
+    };
+  }
+
+  Future<void> setDomain(AppDomain domain) =>
+      _send('PUT', '/me', body: {'domain': domain.name});
 
   Future<List<RemoteTracker>> listTrackers() async {
     final body = await _send('GET', '/trackers');

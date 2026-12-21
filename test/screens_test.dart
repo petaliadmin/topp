@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:topp/app.dart';
 import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
+import 'package:topp/domain/app_domain.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
 import 'package:topp/domain/tracker.dart';
@@ -45,6 +46,7 @@ void main() {
         File('assets/places.json').readAsStringSync(),
       ),
     );
+    await store.setDomain(AppDomain.transport);
     final now = DateTime.now();
     final moto = await store.addTracker(
       name: 'Jakarta de Modou',
@@ -101,6 +103,20 @@ void main() {
     }))!;
     await tester.pumpWidget(ToppApp(store: store));
     await tester.pump();
+    // Premier lancement : le choix du domaine vient avant la connexion.
+    expect(find.text('Que voulez-vous suivre ?'), findsOneWidget);
+    if (autoUpdateGoldenFiles) {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('captures/light_00_domaine.png'),
+      );
+    }
+    await tester.tap(find.text('Élevage'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    expect(find.text('Bienvenue sur Topp'), findsOneWidget);
     if (autoUpdateGoldenFiles) {
       await expectLater(
         find.byType(MaterialApp),

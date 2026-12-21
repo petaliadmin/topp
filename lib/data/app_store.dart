@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/app_domain.dart';
 import '../domain/geo.dart';
 import '../domain/phrases.dart';
 import '../domain/place.dart';
@@ -60,6 +61,16 @@ class AppStore extends ChangeNotifier {
   int retentionDays = 30;
   String trustedContact = '';
 
+  /// Domaine choisi à l'entrée ; nul au tout premier lancement.
+  AppDomain? domain;
+
+  /// Vrai tant que le dernier choix fait sur ce téléphone n'a pas atteint
+  /// le serveur : c'est alors lui qui fait foi.
+  bool _domainDirty = false;
+
+  /// Domaine utilisé pour l'interface, même avant le choix.
+  AppDomain get activeDomain => domain ?? AppDomain.transport;
+
   bool get isLocalOnly => backend == null;
   bool get needsSignIn => backend != null && !backend!.auth.isSignedIn;
   String? get accountPhone => backend?.auth.phone;
@@ -75,6 +86,8 @@ class AppStore extends ChangeNotifier {
         : VoiceLanguage.wolof;
     retentionDays = int.tryParse(settings['retention'] ?? '') ?? 30;
     trustedContact = settings['contact'] ?? '';
+    domain = AppDomain.tryParse(settings['domain']);
+    _domainDirty = settings['domain_dirty'] == '1';
     _setLandmarks(_decodeLandmarks(settings['landmarks']));
     await _purge();
     await _reloadTrackers();
@@ -130,6 +143,7 @@ class AppStore extends ChangeNotifier {
       },
     );
     sync.start();
+    unawaited(_reconcileDomain(backend.api));
     // Une position change sur le serveur : on relit, au plus toutes les 2 s.
     backend.live.start(() {
       _pokeTimer ??= Timer(const Duration(seconds: 2), () {
@@ -137,6 +151,46 @@ class AppStore extends ChangeNotifier {
         unawaited(_sync?.syncNow());
       });
     });
+  }
+
+  // ----------------------------------------------------------------- domaine
+
+  /// Le choix fait sur ce téléphone est gardé tout de suite, puis envoyé au
+  /// compte dès qu'il y a du réseau.
+  Future<void> setDomain(AppDomain value) async {
+    domain = value;
+    _domainDirty = true;
+    notifyListeners();
+    await db.saveSetting('domain', value.name);
+    await db.saveSetting('domain_dirty', '1');
+    final backend = this.backend;
+    if (backend != null && !needsSignIn) {
+      await _reconcileDomain(backend.api);
+    }
+  }
+
+  /// Un choix local non envoyé l'emporte ; sinon on reprend celui du
+  /// compte (nouveau téléphone, réinstallation).
+  Future<void> _reconcileDomain(ToppApi api) async {
+    try {
+      final local = domain;
+      if (_domainDirty && local != null) {
+        await api.setDomain(local);
+        _domainDirty = false;
+        await db.saveSetting('domain_dirty', '0');
+        return;
+      }
+      final remote = await api.domain();
+      if (remote == null) {
+        if (local != null) await api.setDomain(local);
+      } else if (remote != local) {
+        domain = remote;
+        await db.saveSetting('domain', remote.name);
+        notifyListeners();
+      }
+    } on ApiException catch (e) {
+      debugPrint('Domaine non synchronisé : ${e.message}');
+    }
   }
 
   /// Déconnexion : tout ce qui appartient au compte quitte ce téléphone.

@@ -106,6 +106,7 @@ extension TrackerTypeIcon on TrackerType {
     TrackerType.car => Icons.directions_car,
     TrackerType.truck => Icons.local_shipping,
     TrackerType.cattle => Icons.pets,
+    TrackerType.animal => Icons.cruelty_free_outlined,
     TrackerType.boat => Icons.sailing,
     TrackerType.parcel => Icons.inventory_2,
     TrackerType.tractor => Icons.agriculture,
