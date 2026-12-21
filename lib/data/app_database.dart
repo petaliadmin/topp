@@ -22,7 +22,7 @@ class AppDatabase {
     final db = await databases.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: _create,
         onUpgrade: _upgrade,
@@ -43,7 +43,7 @@ class AppDatabase {
         is_owner INTEGER NOT NULL DEFAULT 1,
         fence_lat REAL, fence_lng REAL, fence_km REAL,
         return_by INTEGER, zones_json TEXT, night_json TEXT, theft_json TEXT,
-        herd_id TEXT, stolen INTEGER NOT NULL DEFAULT 0
+        herd_id TEXT, stolen INTEGER NOT NULL DEFAULT 0, still_minutes INTEGER
       )''');
     // La clé (traceur, heure) rend chaque insertion idempotente.
     await db.execute('''
@@ -106,6 +106,9 @@ class AppDatabase {
         'ALTER TABLE trackers ADD COLUMN stolen INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (from < 9) {
+      await db.execute('ALTER TABLE trackers ADD COLUMN still_minutes INTEGER');
+    }
   }
 
   Future<void> close() => _db.close();
@@ -124,8 +127,8 @@ class AppDatabase {
   Future<void> upsertRemoteTracker(Tracker t) => _db.rawInsert(
     'INSERT INTO trackers(id, name, type, protocol, identifier, is_owner,'
     ' fence_lat, fence_lng, fence_km, return_by, zones_json, night_json,'
-    ' theft_json, herd_id, stolen)'
-    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ' theft_json, herd_id, stolen, still_minutes)'
+    ' VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ' ON CONFLICT(id) DO UPDATE SET name = excluded.name,'
     ' type = excluded.type, protocol = excluded.protocol,'
     ' identifier = excluded.identifier, is_owner = excluded.is_owner,'
@@ -133,7 +136,7 @@ class AppDatabase {
     ' fence_km = excluded.fence_km, return_by = excluded.return_by,'
     ' zones_json = excluded.zones_json, night_json = excluded.night_json,'
     ' theft_json = excluded.theft_json, herd_id = excluded.herd_id,'
-    ' stolen = excluded.stolen',
+    ' stolen = excluded.stolen, still_minutes = excluded.still_minutes',
     [
       t.id,
       t.name,
@@ -150,7 +153,15 @@ class AppDatabase {
       _theftToJson(t.theftWatch),
       t.herdId,
       if (t.stolen) 1 else 0,
+      t.stillMinutes,
     ],
+  );
+
+  Future<void> saveStillMinutes(String trackerId, int? minutes) => _db.update(
+    'trackers',
+    {'still_minutes': minutes},
+    where: 'id = ?',
+    whereArgs: [trackerId],
   );
 
   Future<void> saveTheftWatch(String trackerId, TheftWatch? watch) =>
@@ -423,6 +434,7 @@ class AppDatabase {
     'theft_json': _theftToJson(t.theftWatch),
     'herd_id': t.herdId,
     'stolen': t.stolen ? 1 : 0,
+    'still_minutes': t.stillMinutes,
   };
 
   static Map<String, Object?> _fenceToRow(GeoFence? f) => {
@@ -447,6 +459,7 @@ class AppDatabase {
       theftWatch: _theftFromJson(r['theft_json']),
       herdId: r['herd_id'] as String?,
       stolen: r['stolen'] == 1,
+      stillMinutes: r['still_minutes'] as int?,
       fence: km == null
           ? null
           : GeoFence(

@@ -76,6 +76,8 @@ class TrackerDetails extends StatelessWidget {
           _NightWatchTile(store: store, tracker: tracker),
         if (store.hasZones(tracker))
           _TheftWatchTile(store: store, tracker: tracker),
+        if (store.hasZones(tracker))
+          _HealthWatchTile(store: store, tracker: tracker),
         if (tracker.stolen || store.canShareLive(tracker))
           _TheftSection(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
@@ -598,6 +600,82 @@ class _NightWatchTile extends StatelessWidget {
               builder: (_) => _NightWatchSheet(store: store, tracker: tracker),
             )
           : null,
+    );
+  }
+}
+
+/// Santé : un animal immobile des heures en pleine journée est peut-être
+/// malade, blessé ou mort.
+class _HealthWatchTile extends StatelessWidget {
+  const _HealthWatchTile({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  static const _choices = [120, 180, 240, 360];
+
+  Future<void> _pick(BuildContext context) async {
+    final current = tracker.stillMinutes;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                'Immobile en journée',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                'Entre 7 h et 19 h, alerte s’il ne bouge pas de plus de 50 m '
+                'pendant :',
+              ),
+            ),
+            for (final minutes in _choices)
+              ListTile(
+                title: Text(formatMinutes(minutes)),
+                trailing: current == minutes ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, minutes),
+              ),
+            ListTile(
+              title: const Text('Désactivée'),
+              trailing: current == null ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, 0),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    try {
+      await store.setHealthWatch(tracker, picked == 0 ? null : picked);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = tracker.stillMinutes;
+    final editable = store.canEditZones(tracker);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.healing_outlined),
+      title: const Text('Immobile en journée'),
+      subtitle: Text(
+        minutes == null
+            ? 'Désactivée'
+            : 'Alerte après ${formatMinutes(minutes)} sans bouger, de 7 h à 19 h',
+      ),
+      trailing: editable ? Text(minutes == null ? 'Activer' : 'Régler') : null,
+      onTap: editable ? () => _pick(context) : null,
     );
   }
 }

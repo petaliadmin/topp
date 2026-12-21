@@ -43,6 +43,10 @@ class FakeApiServer {
   final List<Map<String, dynamic>> theftReports = [];
   Map<String, dynamic>? watch;
   final List<Map<String, dynamic>> communityAlerts = [];
+
+  /// Carnet sanitaire par troupeau, et points d'eau.
+  final Map<String, List<Map<String, dynamic>>> care = {};
+  final List<Map<String, dynamic>> waterPoints = [];
   bool offline = false;
 
   /// Statut imposé pour les envois de positions (500, 404…).
@@ -72,6 +76,7 @@ class FakeApiServer {
       'theftWatch': null,
       'herdId': null,
       'stolen': false,
+      'stillMinutes': null,
     };
     return id;
   }
@@ -171,6 +176,49 @@ class FakeApiServer {
           return _json({'updated': others.length}, 201);
       }
     }
+    if (parts case ['herds', final herdId, 'care']) {
+      final list = care.putIfAbsent(herdId, () => []);
+      if (request.method == 'POST') {
+        final entry = {
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+          'id': 'soin-${list.length + 1}',
+          'herdId': herdId,
+        };
+        list.insert(0, entry);
+        // Comme le serveur : le prochain rappel remonte dans le troupeau.
+        if (entry['nextDue'] case final String due) {
+          herds[herdId]?['nextCare'] = {'label': entry['label'], 'dueOn': due};
+        }
+        return _json(entry, 201);
+      }
+      return _json(list);
+    }
+    if (parts case ['care', final careId] when request.method == 'DELETE') {
+      for (final list in care.values) {
+        list.removeWhere((e) => e['id'] == careId);
+      }
+      return http.Response('', 204);
+    }
+    if (path == '/water-points') {
+      if (request.method == 'POST') {
+        final point = {
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+          'id': 'eau-${waterPoints.length + 1}',
+          'status': 'ok',
+          'statusAt': DateTime.now().toUtc().toIso8601String(),
+          'distanceKm': 0.0,
+          'isOwn': true,
+        };
+        waterPoints.add(point);
+        return _json({'id': point['id']}, 201);
+      }
+      return _json(waterPoints);
+    }
+    if (parts case ['water-points', final pointId, 'status']) {
+      final point = waterPoints.firstWhere((p) => p['id'] == pointId);
+      point['status'] = (jsonDecode(request.body) as Map)['status'];
+      return http.Response('', 204);
+    }
     if (path == '/theft-reports' && request.method == 'GET') {
       return _json(theftReports);
     }
@@ -264,6 +312,9 @@ class FakeApiServer {
           return http.Response('', 204);
         case ('return', 'PUT'):
           tracker['returnBy'] = body['returnBy'];
+          return http.Response('', 204);
+        case ('health-watch', 'PUT'):
+          tracker['stillMinutes'] = body['stillMinutes'];
           return http.Response('', 204);
         case ('theft-reports', 'POST'):
           if (theftReports.any((r) => r['trackerId'] == id && r['status'] == 'stolen')) {

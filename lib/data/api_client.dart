@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/app_domain.dart';
+import '../domain/health.dart';
 import '../domain/herd.dart';
 import '../domain/protocol.dart';
 import '../domain/theft.dart';
@@ -247,6 +248,79 @@ class ToppApi {
       );
     }
   }
+
+  // ----------------------------------------------------------------- santé
+
+  Future<void> setHealthWatch(String trackerId, int? stillMinutes) => _send(
+    'PUT',
+    '/trackers/$trackerId/health-watch',
+    body: {'stillMinutes': stillMinutes},
+  );
+
+  Future<List<CareEntry>> herdCare(String herdId) async {
+    final body = await _send('GET', '/herds/$herdId/care');
+    return [
+      for (final item in body as List<dynamic>)
+        ?CareEntry.fromJson(item),
+    ];
+  }
+
+  Future<CareEntry> addCare(String herdId, CareDraft draft) async =>
+      CareEntry.fromJson(
+        await _send('POST', '/herds/$herdId/care', body: draft.toJson()),
+      ) ??
+      (throw const ApiException(500, 'Réponse du serveur illisible.'));
+
+  Future<void> deleteCare(String careId) async {
+    try {
+      await _send('DELETE', '/care/$careId');
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+    }
+  }
+
+  Future<List<WaterPoint>> waterPoints(
+    double lat,
+    double lng, {
+    int radiusKm = 30,
+  }) async {
+    final body = await _send(
+      'GET',
+      '/water-points',
+      query: {'lat': '$lat', 'lng': '$lng', 'radiusKm': '$radiusKm'},
+    );
+    return [
+      for (final item in body as List<dynamic>)
+        ?WaterPoint.fromJson(item),
+    ];
+  }
+
+  Future<void> addWaterPoint({
+    required WaterKind kind,
+    required String name,
+    required double lat,
+    required double lng,
+    required bool shared,
+  }) => _send(
+    'POST',
+    '/water-points',
+    body: {
+      'kind': kind.name,
+      'name': name.trim(),
+      'lat': lat,
+      'lng': lng,
+      'shared': shared,
+    },
+  );
+
+  Future<void> setWaterStatus(String pointId, WaterStatus status) => _send(
+    'PUT',
+    '/water-points/$pointId/status',
+    body: {'status': status.name},
+  );
+
+  Future<void> deleteWaterPoint(String pointId) =>
+      _send('DELETE', '/water-points/$pointId');
 
   // ------------------------------------------------------------------ vol
 
@@ -506,6 +580,7 @@ class ToppApi {
           theftWatch: TheftWatch.fromJson(map['theftWatch']),
           herdId: map['herdId'] as String?,
           stolen: map['stolen'] == true,
+          stillMinutes: (map['stillMinutes'] as num?)?.toInt(),
           zones: [
             for (final zone in (map['zones'] as List<dynamic>?) ?? const [])
               ?Zone.fromJson(zone),
@@ -544,6 +619,7 @@ class ToppApi {
     'silent': AlertKind.silent,
     'low_battery': AlertKind.lowBattery,
     'isolated': AlertKind.isolated,
+    'immobile': AlertKind.immobile,
     'sos': AlertKind.sos,
     'not_returned': AlertKind.notReturned,
   };
@@ -588,6 +664,12 @@ class ToppApi {
       return nearest < 1000
           ? 'à ${nearest.round()} m des autres'
           : 'à ${_km(nearest)} des autres';
+    }
+    if (map['stillMinutes'] case final num minutes) {
+      final m = minutes.round();
+      return m < 60
+          ? 'immobile depuis $m min'
+          : 'immobile depuis ${m ~/ 60} h${m % 60 == 0 ? '' : ' ${(m % 60).toString().padLeft(2, '0')}'}';
     }
     if (map['movedM'] case final num moved) {
       return moved < 1000
