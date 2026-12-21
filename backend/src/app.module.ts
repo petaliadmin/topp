@@ -12,6 +12,8 @@ import { PositionsController } from './positions/positions.controller';
 import { PositionsService } from './positions/positions.service';
 import { ProfileController } from './profile/profile.controller';
 import { ProfileService } from './profile/profile.service';
+import { HerdsController } from './herds/herds.controller';
+import { HerdsService } from './herds/herds.service';
 import { ZonesController } from './zones/zones.controller';
 import { ZonesService } from './zones/zones.service';
 import { SafetyController } from './safety/safety.controller';
@@ -37,6 +39,7 @@ import { TrackersService } from './trackers/trackers.service';
     SharingController,
     ProfileController,
     ZonesController,
+    HerdsController,
   ],
   providers: [
     TokenVerifier,
@@ -46,6 +49,7 @@ import { TrackersService } from './trackers/trackers.service';
     SharingService,
     ProfileService,
     ZonesService,
+    HerdsService,
     // L'ordre compte : on identifie l'utilisateur avant de le limiter.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserThrottlerGuard },

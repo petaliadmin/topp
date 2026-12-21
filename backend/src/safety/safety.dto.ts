@@ -21,6 +21,7 @@ export const ALERT_KINDS = [
   'speeding',
   'silent',
   'low_battery',
+  'isolated',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -119,6 +120,8 @@ export class AlertDto {
   battery!: number | null;
   @ApiPropertyOptional({ nullable: true, description: 'Dernière position avant le silence' })
   lastSeen!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Distance au collier le plus proche (animal isolé)' })
+  nearestM!: number | null;
   @ApiProperty() occurredAt!: string;
   @ApiPropertyOptional({ nullable: true }) lat!: number | null;
   @ApiPropertyOptional({ nullable: true }) lng!: number | null;
