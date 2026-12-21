@@ -139,9 +139,11 @@ class _AssistanceCard extends StatelessWidget {
             children: [
               Icon(Icons.sos_rounded, color: scheme.error),
               const SizedBox(width: 8),
-              const Text(
-                'En panne sur la route ?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              const Expanded(
+                child: Text(
+                  'En panne sur la route ?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),

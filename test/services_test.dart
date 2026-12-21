@@ -133,6 +133,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     store.dispose();
+    await tester.runAsync(store.db.close);
   });
 
   testWidgets('un éleveur sans véhicule ne voit pas le dépannage', (
@@ -154,5 +155,6 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     store.dispose();
+    await tester.runAsync(store.db.close);
   });
 }
