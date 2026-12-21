@@ -111,7 +111,7 @@ void main() {
         matchesGoldenFile('captures/light_00_domaine.png'),
       );
     }
-    await tester.tap(find.text('Élevage'));
+    await tester.tap(find.textContaining('Élevage', findRichText: true));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
