@@ -18,6 +18,7 @@ export const DEFAULT_PORTS: Record<Protocol, number> = {
   h02: 5013,
   teltonika: 5027,
   jt808: 5015,
+  gps103: 5001,
 };
 
 function port(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -41,6 +42,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
       h02: port(env, 'PORT_H02', DEFAULT_PORTS.h02),
       teltonika: port(env, 'PORT_TELTONIKA', DEFAULT_PORTS.teltonika),
       jt808: port(env, 'PORT_JT808', DEFAULT_PORTS.jt808),
+      gps103: port(env, 'PORT_GPS103', DEFAULT_PORTS.gps103),
     },
     healthPort: port(env, 'HEALTH_PORT', 8080),
     idleTimeoutMs: Number(env.IDLE_TIMEOUT_MS) || 20 * 60_000,

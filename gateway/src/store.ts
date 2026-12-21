@@ -6,11 +6,15 @@ export interface PositionStore {
   findTracker(protocol: Protocol, identifier: string): Promise<string | null>;
   /** Range les positions ; renvoie le nombre de nouvelles. */
   savePositions(trackerId: string, fixes: readonly DeviceFix[]): Promise<number>;
+  /** Note que le boîtier s'est connecté, même sans position GPS. */
+  markSeen(trackerId: string): Promise<void>;
   ping(): Promise<void>;
 }
 
 const CACHE_MS = 5 * 60_000;
 const MISS_CACHE_MS = 60_000;
+/** La date de connexion n'est écrite qu'au plus toutes les 5 minutes. */
+const SEEN_EVERY_MS = 5 * 60_000;
 
 /**
  * Accès à Postgres. La passerelle écrit directement dans public.positions
@@ -19,6 +23,7 @@ const MISS_CACHE_MS = 60_000;
  */
 export class PgStore implements PositionStore {
   private readonly cache = new Map<string, { id: string | null; until: number }>();
+  private readonly seen = new Map<string, number>();
 
   constructor(private readonly pool: Pool) {}
 
@@ -63,6 +68,15 @@ export class PgStore implements PositionStore {
       ],
     );
     return result.rowCount ?? 0;
+  }
+
+  async markSeen(trackerId: string): Promise<void> {
+    const now = Date.now();
+    if ((this.seen.get(trackerId) ?? 0) > now - SEEN_EVERY_MS) return;
+    this.seen.set(trackerId, now);
+    if (this.seen.size > 50_000) this.seen.clear();
+    // Ne touche pas last_positions : les déclencheurs d'alertes restent au repos.
+    await this.pool.query('update public.trackers set device_seen_at = now() where id = $1', [trackerId]);
   }
 
   async ping(): Promise<void> {

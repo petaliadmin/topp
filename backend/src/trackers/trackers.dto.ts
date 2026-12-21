@@ -72,6 +72,11 @@ export class TrackerDto {
   stolen!: boolean;
   @ApiPropertyOptional({ nullable: true, description: 'Alerte d’immobilité en journée, en minutes' })
   stillMinutes!: number | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Dernière connexion du boîtier à la passerelle, même sans position',
+  })
+  deviceSeenAt!: string | null;
   @ApiPropertyOptional({ type: NightWatchDto, nullable: true })
   nightWatch!: NightWatchDto | null;
   @ApiPropertyOptional({ type: TheftWatchDto, nullable: true })

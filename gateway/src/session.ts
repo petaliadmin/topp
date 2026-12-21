@@ -120,6 +120,7 @@ export class DeviceSession {
     const id = await this.store.findTracker(this.codec.protocol, identifier);
     this.identifier = identifier;
     this.trackerId = id;
+    if (id) await this.store.markSeen(id);
     this.logger.log(id ? 'info' : 'warn', id ? 'device_connected' : 'unknown_device', {
       protocol: this.codec.protocol,
       device: maskIdentifier(identifier),

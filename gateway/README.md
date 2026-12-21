@@ -13,7 +13,8 @@ l'immobilité marchent donc sans rien changer.
 collier GT06 ──TCP 5023──┐
 SinoTrack H02 ─TCP 5013──┤                        ┌─ déclencheurs → alertes
 JT/T 808 ─────TCP 5015──┼─► passerelle ─► Postgres (Supabase) ─┤
-Teltonika ────TCP 5027──┘     (ce dossier)        └─ application (synchro)
+Teltonika ────TCP 5027──┤
+Coban GPS103 ─TCP 5001──┘     (ce dossier)        └─ application (synchro)
 ```
 
 Vercel ne garde pas de connexion TCP ouverte. La passerelle doit donc tourner
@@ -27,6 +28,7 @@ sur un petit serveur (VPS) toujours allumé. L'API, elle, reste sur Vercel.
 | H02 | 5013 | SinoTrack ST-901/ST-905, TK-905 | Numéro inscrit sur le boîtier |
 | JT/T 808 | 5015 | Beaucoup de traceurs et colliers 4G chinois | Numéro du terminal |
 | Teltonika | 5027 | FMB, TAT, TMT (codecs 8 et 8E) | IMEI |
+| GPS103 | 5001 | Coban TK103 / TK303 et clones | IMEI |
 
 Pour chaque protocole, la passerelle :
 
@@ -53,7 +55,7 @@ docker compose up -d --build
 curl -s http://127.0.0.1:8080/health     # {"status":"ok",...}
 ```
 
-Ouvrez ensuite les ports 5023, 5013, 5015 et 5027 en TCP dans le pare-feu du
+Ouvrez ensuite les ports 5023, 5013, 5015, 5027 et 5001 en TCP dans le pare-feu du
 serveur. Le port 8080 reste fermé à l'extérieur.
 
 Pour `DATABASE_URL`, choisissez de préférence l'adresse du **pooler en mode
@@ -62,23 +64,23 @@ ce que tous les hébergeurs ne savent pas faire avec l'adresse directe.
 
 ## Régler un boîtier
 
-Envoyez ces SMS au numéro de la puce du boîtier. Remplacez `IP` par l'adresse
-du serveur. Le mot de passe d'usine est souvent `123456` ; changez-le.
+L'application s'en charge. À l'ajout d'un boîtier, ou depuis sa fiche
+(« Régler le boîtier par SMS »), elle prépare chaque SMS : APN de
+l'opérateur, adresse du serveur, heure UTC, fréquence d'envoi et nouveau mot
+de passe. Elle les ouvre dans l'application SMS, puis indique quand le
+boîtier se connecte. Le serveur est celui de la variable `GPS_SERVER_HOST`,
+définie à la compilation de l'application.
 
-- GT06 / Concox : `SERVER,0,IP,5023,0#` puis `GMT,E,0,0#` (heures en UTC)
-- SinoTrack H02 : `8040000 IP 5013` (le format dépend du modèle)
-- JT/T 808 : voir la notice ; le serveur est souvent `IP,5015`
-- Teltonika : via le Configurator ou `  setparam 2004:IP;2005:5027;2006:0` (deux espaces au début si aucun identifiant SMS n'est défini)
-
-L'application affiche déjà ces messages à l'ajout d'un boîtier
-(`lib/domain/protocol.dart`).
+La passerelle note la dernière connexion d'un boîtier dans
+`trackers.device_seen_at`, au plus toutes les 5 minutes. L'application peut
+ainsi distinguer « boîtier connecté, en attente du GPS » de « boîtier muet ».
 
 ## Variables
 
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `DATABASE_URL` | — | Adresse Postgres (obligatoire, secrète) |
-| `PORT_GT06`, `PORT_H02`, `PORT_JT808`, `PORT_TELTONIKA` | 5023, 5013, 5015, 5027 | Ports d'écoute |
+| `PORT_GT06`, `PORT_H02`, `PORT_JT808`, `PORT_TELTONIKA`, `PORT_GPS103` | 5023, 5013, 5015, 5027, 5001 | Ports d'écoute |
 | `HEALTH_PORT` | 8080 | Page `/health` |
 | `IDLE_TIMEOUT_MS` | 1 200 000 | Déconnexion d'un boîtier muet (il se reconnecte seul) |
 | `MAX_CONNECTIONS` | 5 000 | Par protocole |

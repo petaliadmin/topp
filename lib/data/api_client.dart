@@ -32,10 +32,13 @@ class ApiException implements Exception {
 }
 
 class RemoteTracker {
-  const RemoteTracker(this.tracker, this.last);
+  const RemoteTracker(this.tracker, this.last, {this.deviceSeenAt});
 
   final Tracker tracker;
   final Fix? last;
+
+  /// Dernière connexion du boîtier à la passerelle, même sans position.
+  final DateTime? deviceSeenAt;
 }
 
 class BatchResult {
@@ -601,6 +604,10 @@ class ToppApi {
           },
         ),
         _parseFix(map['lastPosition']),
+        deviceSeenAt: switch (map['deviceSeenAt']) {
+          final String value => DateTime.tryParse(value)?.toUtc(),
+          _ => null,
+        },
       );
     }
     return null;

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../../core/launch.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
@@ -10,6 +8,7 @@ import '../../domain/frame_decoder.dart';
 import '../../domain/protocol.dart';
 import '../../domain/tracker.dart';
 import '../map/tracker_details.dart';
+import 'device_setup_page.dart';
 
 /// Ajout en trois étapes. Renvoie l'identifiant du traceur créé.
 class AddTrackerPage extends StatefulWidget {
@@ -27,8 +26,6 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
   final _name = TextEditingController();
   final _frame = TextEditingController();
   final _identifier = TextEditingController();
-  final _apn = TextEditingController(text: 'internet');
-  final _sim = TextEditingController();
 
   int _step = 0;
   late TrackerType _type = _store.activeDomain.defaultType;
@@ -64,7 +61,7 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _frame, _identifier, _apn, _sim]) {
+    for (final c in [_name, _frame, _identifier]) {
       c.dispose();
     }
     super.dispose();
@@ -120,6 +117,14 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
     }
     if (!mounted) return;
     if (tracker.isThisPhone) await startRecording(context, _store);
+    // Boîtier : on enchaîne sur son réglage par SMS, guidé.
+    if (!tracker.isThisPhone && _store.gpsServerHost != null && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DeviceSetupPage(store: _store, tracker: tracker),
+        ),
+      );
+    }
     if (mounted) Navigator.of(context).pop(tracker.id);
   }
 
@@ -314,78 +319,17 @@ class _AddTrackerPageState extends State<AddTrackerPage> {
     ];
   }
 
-  List<Widget> _buildServerSetup(LinkProtocol protocol) {
-    final host = _store.gpsServerHost;
-    if (host == null) {
-      return const [
-        SizedBox(height: 16),
-        SoftCard(
-          child: Text(
-            'La réception des boîtiers arrive avec le serveur GPS. Vous '
-            'pouvez déjà enregistrer celui-ci : il apparaîtra sur la carte '
-            'dès que le serveur sera en service.',
-          ),
-        ),
-      ];
-    }
-    final messages = protocol.setupSms(apn: _apn.text.trim(), host: host);
-    if (messages.isEmpty) {
-      return [
-        const SectionTitle('Serveur à indiquer à l’appareil'),
-        SelectableText('$host, port ${protocol.port}'),
-      ];
-    }
-    return [
-      const SizedBox(height: 10),
-      TextField(
-        controller: _sim,
-        keyboardType: TextInputType.phone,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          labelText: 'Numéro de la puce du boîtier',
-        ),
+  List<Widget> _buildServerSetup(LinkProtocol protocol) => [
+    const SizedBox(height: 16),
+    SoftCard(
+      child: Text(
+        _store.gpsServerHost == null
+            ? 'La réception des boîtiers arrive avec le serveur GPS. Vous '
+                  'pouvez déjà enregistrer celui-ci : il apparaîtra sur la '
+                  'carte dès que le serveur sera en service.'
+            : 'Ensuite, Topp prépare les SMS de réglage du boîtier et vous '
+                  'montre quand il se connecte.',
       ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _apn,
-        autocorrect: false,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(
-          labelText: 'Point d’accès internet (APN)',
-          helperText: 'À confirmer avec l’opérateur',
-        ),
-      ),
-      const SectionTitle('SMS à envoyer dans l’ordre'),
-      for (final message in messages)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            message,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Copier',
-                icon: const Icon(Icons.copy),
-                onPressed: () =>
-                    Clipboard.setData(ClipboardData(text: message)),
-              ),
-              IconButton(
-                tooltip: 'Ouvrir dans les SMS',
-                icon: const Icon(Icons.sms_outlined),
-                onPressed: _sim.text.trim().isEmpty
-                    ? null
-                    : () => openSms(context, _sim.text.trim(), message),
-              ),
-            ],
-          ),
-        ),
-      const Text(
-        'Ces commandes utilisent le mot de passe d’usine. Vérifiez-les avec '
-        'la notice, puis changez ce mot de passe.',
-      ),
-    ];
-  }
+    ),
+  ];
 }
