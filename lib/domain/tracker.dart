@@ -49,6 +49,7 @@ class Tracker {
     this.theftWatch,
     this.herdId,
     this.stolen = false,
+    this.stillMinutes,
   });
 
   final String id;
@@ -85,6 +86,9 @@ class Tracker {
   /// Un vol est déclaré et l'animal n'est pas encore retrouvé.
   final bool stolen;
 
+  /// Alerte si immobile en journée pendant ce nombre de minutes.
+  final int? stillMinutes;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -99,6 +103,7 @@ class Tracker {
     TheftWatch? Function()? theftWatch,
     String? Function()? herdId,
     bool? stolen,
+    int? Function()? stillMinutes,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -114,6 +119,7 @@ class Tracker {
     theftWatch: theftWatch == null ? this.theftWatch : theftWatch(),
     herdId: herdId == null ? this.herdId : herdId(),
     stolen: stolen ?? this.stolen,
+    stillMinutes: stillMinutes == null ? this.stillMinutes : stillMinutes(),
   );
 }
 
@@ -155,6 +161,7 @@ enum AlertKind {
   silent,
   lowBattery,
   isolated,
+  immobile,
 }
 
 /// Gravité, pour ne pas tout mettre au même niveau.
@@ -177,7 +184,8 @@ extension AlertKindSeverity on AlertKind {
     AlertKind.enteredZone ||
     AlertKind.notReturned ||
     AlertKind.silent ||
-    AlertKind.isolated => AlertSeverity.warning,
+    AlertKind.isolated ||
+    AlertKind.immobile => AlertSeverity.warning,
     AlertKind.lowBattery => AlertSeverity.info,
   };
 }

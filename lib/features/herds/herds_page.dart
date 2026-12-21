@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
+import '../../domain/health.dart';
 import '../../domain/herd.dart';
 import '../../domain/tracker.dart';
 import '../map/tracker_list.dart';
+import 'care_section.dart';
 import 'herd_form.dart';
 import 'herd_page.dart';
 
@@ -120,8 +122,15 @@ class _HerdCard extends StatelessWidget {
             },
             if (silent.isNotEmpty)
               '${silent.length} sans nouvelles',
+            if (herd.nextCareDue case final due?)
+              if (careUrgency(due, now) != CareUrgency.later)
+                '${herd.nextCareLabel} : ${describeDue(due, now)}',
           ].join(' · '),
-          style: silent.isEmpty ? null : TextStyle(color: scheme.error),
+          style: silent.isEmpty &&
+                  (herd.nextCareDue == null ||
+                      careUrgency(herd.nextCareDue!, now) != CareUrgency.overdue)
+              ? null
+              : TextStyle(color: scheme.error),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,

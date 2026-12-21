@@ -50,6 +50,10 @@ Phrase alertPhrase(Tracker tracker, AlertKind kind, {String? zone}) =>
         'dem gaaw lool : xool bu baax.',
     french: '${tracker.name} va trop vite : il est peut-être dans un véhicule.',
   ),
+  AlertKind.immobile => Phrase(
+    wolof: '${tracker.type.wolof} yëngoowul lu yàgg : xool ko.',
+    french: '${tracker.name} ne bouge plus depuis longtemps : allez voir.',
+  ),
   AlertKind.isolated => Phrase(
     wolof: '${tracker.type.wolof} dafa sore ak ñeneen ñi.',
     french: '${tracker.name} s’est écarté du troupeau.',

@@ -4,6 +4,7 @@ import 'package:topp/data/app_database.dart';
 import 'package:topp/data/app_store.dart';
 import 'package:topp/data/sync_service.dart';
 import 'package:topp/domain/app_domain.dart';
+import 'package:topp/domain/health.dart';
 import 'package:topp/domain/herd.dart';
 import 'package:topp/domain/place.dart';
 import 'package:topp/domain/protocol.dart';
@@ -370,6 +371,53 @@ void main() {
     await store.stopCommunityWatch();
     expect(store.communityWatch, isNull);
     expect(store.communityAlerts, isEmpty);
+  });
+
+  test('santé : immobilité, carnet avec rappel, point d’eau signalé à sec', () async {
+    final cow = server.addRemote(name: 'Vache Ndaga', type: 'animal');
+    auth.signedIn = true;
+    await store.load();
+    await settle();
+
+    await store.setHealthWatch(store.byId(cow)!, 180);
+    expect(server.trackers[cow]!['stillMinutes'], 180);
+    await store.syncNow();
+    await settle();
+    expect(store.byId(cow)!.stillMinutes, 180);
+
+    server.addAlert(cow, 'immobile', extra: {'stillMinutes': 195});
+    await store.syncNow();
+    await settle();
+    expect(store.alerts.first.kind, AlertKind.immobile);
+    expect(store.alerts.first.detail, 'immobile depuis 3 h 15');
+
+    final herd = await store.saveHerd(
+      const HerdDraft(name: 'Samba', species: Species.bovins, headCount: 40),
+    );
+    final soon = DateTime.now().add(const Duration(days: 5));
+    await store.addCare(
+      herd,
+      CareDraft(
+        kind: CareKind.vaccination,
+        label: 'PPCB',
+        doneOn: DateTime.now().subtract(const Duration(days: 360)),
+        nextDue: soon,
+      ),
+    );
+    expect(store.herdById(herd.id)!.nextCareLabel, 'PPCB');
+    expect(store.herdsNeedingCare.single.id, herd.id);
+    expect((await store.herdCare(herd)).single.kind, CareKind.vaccination);
+
+    await store.addWaterPoint(
+      kind: WaterKind.forage,
+      name: 'Forage de Dahra',
+      lat: 15.35,
+      lng: -15.47,
+      shared: true,
+    );
+    final points = await store.waterPoints(15.35, -15.47);
+    await store.setWaterStatus(points.single, WaterStatus.dry);
+    expect((await store.waterPoints(15.35, -15.47)).single.status, WaterStatus.dry);
   });
 
   test('un lecteur voit les zones sans pouvoir les changer', () async {

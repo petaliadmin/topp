@@ -14,6 +14,8 @@ import { ProfileController } from './profile/profile.controller';
 import { ProfileService } from './profile/profile.service';
 import { TheftController } from './theft/theft.controller';
 import { TheftService } from './theft/theft.service';
+import { HealthCareController } from './health-care/health-care.controller';
+import { HealthCareService } from './health-care/health-care.service';
 import { HerdsController } from './herds/herds.controller';
 import { HerdsService } from './herds/herds.service';
 import { ZonesController } from './zones/zones.controller';
@@ -43,6 +45,7 @@ import { TrackersService } from './trackers/trackers.service';
     ZonesController,
     HerdsController,
     TheftController,
+    HealthCareController,
   ],
   providers: [
     TokenVerifier,
@@ -54,6 +57,7 @@ import { TrackersService } from './trackers/trackers.service';
     ZonesService,
     HerdsService,
     TheftService,
+    HealthCareService,
     // L'ordre compte : on identifie l'utilisateur avant de le limiter.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserThrottlerGuard },

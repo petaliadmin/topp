@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../community/community_page.dart';
+import '../water/water_points_page.dart';
 import 'landmarks_page.dart';
 import 'tontine_page.dart';
 
@@ -37,6 +38,14 @@ class ServicesPage extends StatelessWidget {
               ? 'Être prévenu des vols signalés autour de vous.'
               : 'Inscrit, rayon ${store.communityWatch!.radiusKm} km',
           page: () => CommunityPage(store: store),
+        ),
+        const SizedBox(height: 12),
+        _Entry(
+          icon: Icons.water_drop_outlined,
+          title: 'Points d’eau et pâturages',
+          subtitle: 'Forages, puits et mares autour de vous, partagés entre '
+              'éleveurs.',
+          page: () => WaterPointsPage(store: store),
         ),
         const SizedBox(height: 12),
         _Entry(

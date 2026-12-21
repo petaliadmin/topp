@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/app_domain.dart';
 import '../domain/geo.dart';
+import '../domain/health.dart';
 import '../domain/herd.dart';
 import '../domain/phrases.dart';
 import '../domain/place.dart';
@@ -592,6 +593,8 @@ class AppStore extends ChangeNotifier {
               for (final id in h.trackerIds)
                 if (!trackerIds.contains(id)) id,
             ],
+            nextCareLabel: h.nextCareLabel,
+            nextCareDue: h.nextCareDue,
           ),
     ]);
     await _setHerdOf({
@@ -743,6 +746,63 @@ class AppStore extends ChangeNotifier {
       return null;
     }
   }
+
+  // ----------------------------------------------------------------- santé
+
+  /// Alerte d'immobilité en journée, ou `null` pour l'arrêter.
+  Future<void> setHealthWatch(Tracker tracker, int? stillMinutes) async {
+    await _requireApi(tracker).setHealthWatch(tracker.id, stillMinutes);
+    await db.saveStillMinutes(tracker.id, stillMinutes);
+    trackers = [
+      for (final t in trackers)
+        t.id == tracker.id ? t.copyWith(stillMinutes: () => stillMinutes) : t,
+    ];
+    notifyListeners();
+  }
+
+  Future<List<CareEntry>> herdCare(Herd herd) => _accountApi.herdCare(herd.id);
+
+  /// Note un soin ; le prochain rappel du troupeau est relu ensuite.
+  Future<CareEntry> addCare(Herd herd, CareDraft draft) async {
+    final entry = await _accountApi.addCare(herd.id, draft);
+    await _refreshHerds();
+    return entry;
+  }
+
+  Future<void> deleteCare(CareEntry entry) async {
+    await _accountApi.deleteCare(entry.id);
+    await _refreshHerds();
+  }
+
+  /// Rappels à traiter : en retard ou sous 14 jours.
+  List<Herd> get herdsNeedingCare => [
+    for (final h in herds)
+      if (h.nextCareDue case final due?)
+        if (careUrgency(due, DateTime.now()) != CareUrgency.later) h,
+  ];
+
+  Future<List<WaterPoint>> waterPoints(double lat, double lng, {int radiusKm = 30}) =>
+      _accountApi.waterPoints(lat, lng, radiusKm: radiusKm);
+
+  Future<void> addWaterPoint({
+    required WaterKind kind,
+    required String name,
+    required double lat,
+    required double lng,
+    required bool shared,
+  }) => _accountApi.addWaterPoint(
+    kind: kind,
+    name: name,
+    lat: lat,
+    lng: lng,
+    shared: shared,
+  );
+
+  Future<void> setWaterStatus(WaterPoint point, WaterStatus status) =>
+      _accountApi.setWaterStatus(point.id, status);
+
+  Future<void> deleteWaterPoint(WaterPoint point) =>
+      _accountApi.deleteWaterPoint(point.id);
 
   Future<void> _refreshHerds() async {
     final backend = this.backend;

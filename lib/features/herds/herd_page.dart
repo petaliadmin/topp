@@ -8,6 +8,7 @@ import '../../data/app_store.dart';
 import '../../domain/herd.dart';
 import '../../domain/tracker.dart';
 import '../map/tracker_list.dart';
+import 'care_section.dart';
 import 'herd_form.dart';
 
 /// Fiche d'un troupeau : effectif, couverture par les colliers, nouvelles
@@ -172,6 +173,7 @@ class HerdPage extends StatelessWidget {
                   : 'Alerte si un collier s’écarte des autres de plus de '
                         '${formatDistance(herd.isolationM!)}.',
             ),
+            CareSection(store: store, herd: herd),
             const SectionTitle('Colliers'),
             if (collars.isEmpty)
               const Text('Aucun collier dans ce troupeau pour l’instant.'),

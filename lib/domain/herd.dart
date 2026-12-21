@@ -22,6 +22,8 @@ class Herd {
     this.isolationM,
     this.isOwner = true,
     this.trackerIds = const [],
+    this.nextCareLabel,
+    this.nextCareDue,
   });
 
   final String id;
@@ -35,6 +37,10 @@ class Herd {
   final int? isolationM;
   final bool isOwner;
   final List<String> trackerIds;
+
+  /// Prochain rappel du carnet sanitaire.
+  final String? nextCareLabel;
+  final DateTime? nextCareDue;
 
   int get collarCount => trackerIds.length;
 
@@ -61,6 +67,14 @@ class Herd {
           for (final id in (map['trackerIds'] as List<dynamic>?) ?? const [])
             if (id is String) id,
         ],
+        nextCareLabel: switch (map['nextCare']) {
+          {'label': final String label} => label,
+          _ => null,
+        },
+        nextCareDue: switch (map['nextCare']) {
+          {'dueOn': final String due} => DateTime.tryParse(due),
+          _ => null,
+        },
       );
     }
     return null;
@@ -74,6 +88,12 @@ class Herd {
     'isolationM': isolationM,
     'isOwner': isOwner,
     'trackerIds': trackerIds,
+    'nextCare': nextCareLabel == null || nextCareDue == null
+        ? null
+        : {
+            'label': nextCareLabel,
+            'dueOn': nextCareDue!.toIso8601String().substring(0, 10),
+          },
   };
 }
 
