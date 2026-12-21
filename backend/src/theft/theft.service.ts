@@ -47,6 +47,7 @@ const ALERT_LABELS: Record<string, string> = {
   low_battery: 'batterie faible',
   isolated: 'écarté du troupeau',
   immobile: 'immobile en journée',
+  arrived: 'arrivée dans une zone',
 };
 
 const hash = (token: string) => createHash('sha256').update(token).digest();

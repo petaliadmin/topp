@@ -35,7 +35,7 @@ enum AppDomain {
         'Aucune pirogue suivie. Le téléphone d’un pêcheur à bord suffit '
         'pour commencer.',
     nameHint: 'Pirogue Yaay Fatou',
-    allowedZone: 'Zone de pêche',
+    allowedZone: 'Quai',
     forbiddenZone: 'Zone interdite',
   ),
   famille(
@@ -123,6 +123,11 @@ enum AppDomain {
 
   /// Nom d'une zone interdite (alerte à l'entrée) dans ce domaine.
   final String forbiddenZone;
+
+  /// Prévenir aussi à l'arrivée, par défaut : retour au quai, arrivée à
+  /// l'école.
+  bool get notifiesArrival =>
+      this == AppDomain.famille || this == AppDomain.peche;
 
   TrackerType get defaultType => types.first;
 

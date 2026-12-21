@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -92,6 +93,14 @@ export class ZoneInputDto {
   activeUntil?: string;
 
   @ApiPropertyOptional({
+    default: false,
+    description: 'Zone autorisée : prévenir aussi à l’arrivée (maison, école, quai)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  notifyArrival?: boolean;
+
+  @ApiPropertyOptional({
     default: 2,
     description: 'Positions de suite nécessaires pour changer d’état (contre les sauts du GPS)',
   })
@@ -118,4 +127,5 @@ export class ZoneDto {
   @ApiProperty() confirmations!: number;
   @ApiPropertyOptional({ nullable: true, example: '20:00' }) activeFrom!: string | null;
   @ApiPropertyOptional({ nullable: true, example: '06:00' }) activeUntil!: string | null;
+  @ApiProperty() notifyArrival!: boolean;
 }

@@ -46,6 +46,10 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
   late bool _nightOnly = widget.zone?.isScheduled ?? false;
   late String _from = widget.zone?.activeFrom ?? '20:00';
   late String _until = widget.zone?.activeUntil ?? '06:00';
+
+  /// Prévenir aussi à l'arrivée (zone autorisée seulement).
+  late bool _arrival =
+      widget.zone?.notifyArrival ?? widget.store.activeDomain.notifiesArrival;
   bool _saving = false;
 
   String _defaultName(ZoneKind kind, {bool night = false}) => switch (kind) {
@@ -104,6 +108,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
           points: _points,
           activeFrom: _nightOnly ? _from : null,
           activeUntil: _nightOnly ? _until : null,
+          notifyArrival: _kind == ZoneKind.allowed && _arrival,
         ),
         replacing: widget.zone,
       );
@@ -226,7 +231,12 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
           ),
           SafeArea(
             top: false,
-            child: Padding(
+            // Jamais plus de 60 % de l'écran : la carte reste utilisable.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              ),
+              child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,23 +265,47 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                         : 'Alerte s’il y entre.',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
+                  // Options repliées : la carte garde la place sur un petit
+                  // écran.
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text('Seulement à certaines heures'),
-                    subtitle: const Text('Enclos de nuit, par exemple'),
-                    value: _nightOnly,
-                    onChanged: _setNightOnly,
-                  ),
-                  if (_nightOnly)
-                    HourRange(
-                      from: _from,
-                      until: _until,
-                      onChanged: (from, until) => setState(() {
-                        _from = from;
-                        _until = until;
-                      }),
+                    title: const Text('Options'),
+                    subtitle: Text(
+                      [
+                        if (_kind == ZoneKind.allowed && _arrival) 'arrivée signalée',
+                        if (_nightOnly) formatRange(_from, _until),
+                      ].join(' · '),
                     ),
+                    children: [
+                      if (_kind == ZoneKind.allowed)
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text('Prévenir aussi à l’arrivée'),
+                          value: _arrival,
+                          onChanged: (v) => setState(() => _arrival = v),
+                        ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Seulement à certaines heures'),
+                        subtitle: const Text('Enclos de nuit, par exemple'),
+                        value: _nightOnly,
+                        onChanged: _setNightOnly,
+                      ),
+                      if (_nightOnly)
+                        HourRange(
+                          from: _from,
+                          until: _until,
+                          onChanged: (from, until) => setState(() {
+                            _from = from;
+                            _until = until;
+                          }),
+                        ),
+                    ],
+                  ),
                   TextField(
                     controller: _name,
                     maxLength: 40,
@@ -292,6 +326,7 @@ class _ZoneEditorPageState extends State<ZoneEditorPage> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ],

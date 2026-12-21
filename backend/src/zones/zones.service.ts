@@ -66,12 +66,12 @@ export class ZonesService {
       `with created as (
          insert into public.geofences
            (tracker_id, kind, area, center, radius_m, name, confirmations,
-            active_from, active_until, is_violated)
+            active_from, active_until, notify_arrival, is_violated)
          values ($1, $2, extensions.st_geogfromtext($3),
                  case when $4::float8 is null then null else
                    extensions.st_setsrid(extensions.st_makepoint($4::float8, $5::float8), 4326)::extensions.geography
                  end,
-                 $6, $7, $8, $9::time, $10::time, ${INITIAL_VIOLATION})
+                 $6, $7, $8, $9::time, $10::time, $11, ${INITIAL_VIOLATION})
          returning *
        )
        select ${ZONE_COLUMNS} from created g`,
@@ -85,6 +85,7 @@ export class ZonesService {
         input.name.trim(),
         input.confirmations ?? 2,
         ...this.scheduleOf(input),
+        this.arrivalOf(input),
       ],
     );
     return toZoneDto(rows[0]!);
@@ -102,7 +103,7 @@ export class ZonesService {
              extensions.st_setsrid(extensions.st_makepoint($4::float8, $5::float8), 4326)::extensions.geography
            end,
            radius_m = $6, name = $7, confirmations = $8, streak = 0,
-           active_from = $10::time, active_until = $11::time,
+           active_from = $10::time, active_until = $11::time, notify_arrival = $12,
            is_violated = ${INITIAL_VIOLATION}
          where id = $9 and tracker_id = $1
          returning *
@@ -119,6 +120,7 @@ export class ZonesService {
         input.confirmations ?? 2,
         zoneId,
         ...this.scheduleOf(input),
+        this.arrivalOf(input),
       ],
     );
     return toZoneDto(rows[0]!);
@@ -138,6 +140,11 @@ export class ZonesService {
     const trackerId = rows[0]?.tracker_id;
     if (!trackerId) throw new NotFoundException('Zone introuvable');
     return trackerId;
+  }
+
+  /** L'arrivée n'a de sens que pour une zone autorisée. */
+  private arrivalOf(input: ZoneInputDto): boolean {
+    return input.kind === 'allowed' && input.notifyArrival === true;
   }
 
   /** Les deux heures ensemble, et différentes ; sinon zone active tout le temps. */

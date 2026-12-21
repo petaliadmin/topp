@@ -15,6 +15,7 @@ interface ZoneRow {
   confirmations: number;
   active_from: string | null;
   active_until: string | null;
+  notify_arrival: boolean;
 }
 
 export const ZONE_COLUMNS = `g.id, g.tracker_id, g.name, g.kind,
@@ -23,7 +24,7 @@ export const ZONE_COLUMNS = `g.id, g.tracker_id, g.name, g.kind,
   g.radius_m, extensions.st_asgeojson(g.area) as area_json,
   g.is_violated, g.is_primary, g.confirmations,
   to_char(g.active_from, 'HH24:MI') as active_from,
-  to_char(g.active_until, 'HH24:MI') as active_until`;
+  to_char(g.active_until, 'HH24:MI') as active_until, g.notify_arrival`;
 
 /** Sommets d'un polygone GeoJSON, sans le point de fermeture. */
 export function ringPoints(geojson: string): PointDto[] {
@@ -43,6 +44,7 @@ export function toZoneDto(row: ZoneRow): ZoneDto {
     confirmations: row.confirmations,
     activeFrom: row.active_from,
     activeUntil: row.active_until,
+    notifyArrival: row.notify_arrival,
   };
   if (row.area_json) {
     return { ...base, shape: 'polygon', points: ringPoints(row.area_json) };
