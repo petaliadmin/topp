@@ -3,9 +3,9 @@ name: Backend
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'supabase/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'gateway/**', 'supabase/**', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', 'supabase/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'gateway/**', 'supabase/**', '.github/workflows/backend.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            gateway/package-lock.json
 
       - name: Démarrer Supabase en local (migrations comprises)
         working-directory: .
@@ -56,3 +58,22 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - name: Image Docker
         run: docker build -t topp-api .
+
+      # Passerelle des boîtiers GPS : même base locale, tests TCP de bout en bout.
+      - name: Passerelle — dépendances
+        working-directory: gateway
+        run: npm ci
+      - name: Passerelle — lint et types
+        working-directory: gateway
+        run: npm run lint && npm run typecheck
+      - name: Passerelle — tests des protocoles
+        working-directory: gateway
+        run: npm test
+      - name: Passerelle — boîtier simulé jusqu'à l'alerte
+        working-directory: gateway
+        run: npm run test:integration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      - name: Passerelle — image Docker
+        working-directory: gateway
+        run: docker build -t topp-gateway .
