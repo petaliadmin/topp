@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/launch.dart';
+import '../../core/map_tiles.dart';
 import '../../core/theme.dart';
 import '../../data/app_store.dart';
 import '../../domain/geo.dart';
@@ -227,6 +228,7 @@ class _MapPageState extends State<MapPage> {
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'sn.topp.app',
           maxNativeZoom: 19,
+          tileBuilder: toppTileBuilder,
         ),
         PolygonLayer(
           polygons: [
@@ -350,7 +352,13 @@ class _TrackerMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isStale ? ToppColors.red : ToppColors.blue;
+    final scheme = Theme.of(context).colorScheme;
+    // Vol : danger ; boîtier muet : attention ; sinon l'indigo de la marque.
+    final color = tracker.stolen
+        ? scheme.error
+        : isStale
+        ? scheme.warning
+        : scheme.primary;
     return Semantics(
       button: true,
       label: tracker.name,
@@ -372,9 +380,9 @@ class _TrackerMarker extends StatelessWidget {
               height: 34,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? color : Colors.white,
+                color: isSelected ? color : scheme.surfaceContainerLowest,
                 border: Border.all(
-                  color: isSelected ? Colors.white : color,
+                  color: isSelected ? scheme.surfaceContainerLowest : color,
                   width: 3,
                 ),
                 boxShadow: const [
@@ -388,7 +396,7 @@ class _TrackerMarker extends StatelessWidget {
               child: Icon(
                 tracker.type.icon,
                 size: 18,
-                color: isSelected ? Colors.white : ToppColors.ink,
+                color: isSelected ? scheme.onPrimary : scheme.onSurface,
               ),
             ),
           ],

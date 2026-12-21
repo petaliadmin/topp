@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs de l'identité « repère tissé » utilisées hors de Flutter. -->
 <resources>
-    <color name="topp_blue">#1F5EFF</color>
-    <!-- Indigo de la marque (identité « repère tissé »). -->
     <color name="topp_indigo">#24307A</color>
+    <color name="topp_sable">#F7F1E7</color>
 </resources>

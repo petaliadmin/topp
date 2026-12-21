@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/brand.dart';
 import '../../data/app_store.dart';
 import '../../data/backend.dart';
 import '../../domain/phone_number.dart';
@@ -94,17 +95,9 @@ class _SignInPageState extends State<SignInPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           children: [
-            Align(
+            const Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(Icons.place, size: 36, color: scheme.onPrimary),
-            ),
+              child: ToppMark(size: 72),
             ),
             const SizedBox(height: 28),
             Text(

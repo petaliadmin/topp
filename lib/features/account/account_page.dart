@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/brand.dart';
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
 import '../../data/sync_service.dart';
@@ -120,6 +121,8 @@ class _AccountPageState extends State<AccountPage> {
             child: const Text('Se déconnecter'),
           ),
         ],
+        const SizedBox(height: 28),
+        const PetaliaSignature(),
       ],
     ),
   );

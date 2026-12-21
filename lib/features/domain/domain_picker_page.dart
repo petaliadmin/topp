@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../core/brand.dart';
+import '../../core/theme.dart';
+import '../../core/topp_icons.dart';
 import '../../data/app_store.dart';
 import '../../domain/app_domain.dart';
 
 extension AppDomainIcon on AppDomain {
   IconData get icon => switch (this) {
-    AppDomain.elevage => Icons.pets,
-    AppDomain.peche => Icons.sailing,
-    AppDomain.famille => Icons.family_restroom,
-    AppDomain.transport => Icons.local_shipping_outlined,
-    AppDomain.agriculture => Icons.agriculture,
+    AppDomain.elevage => ToppIcons.zebu,
+    AppDomain.peche => ToppIcons.pirogue,
+    AppDomain.famille => ToppIcons.famille,
+    AppDomain.transport => ToppIcons.moto,
+    AppDomain.agriculture => ToppIcons.mil,
   };
 }
 
@@ -37,17 +40,9 @@ class DomainPickerPage extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, changing ? 8 : 28, 20, 24),
           children: [
             if (!changing) ...[
-              Align(
+              const Align(
                 alignment: Alignment.centerLeft,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(Icons.place, size: 32, color: scheme.onPrimary),
-                ),
+                child: ToppMark(size: 64),
               ),
               const SizedBox(height: 22),
               Text(
@@ -92,14 +87,13 @@ class _DomainCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Composant « Domaines » : choisi en aplat indigo, les autres en sable.
+    final ink = selected ? scheme.onPrimary : scheme.onSurface;
+    final muted = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
     return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+      color: selected ? scheme.primary : scheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 2 : 1,
-        ),
+        borderRadius: BorderRadius.circular(ToppRadius.l),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -112,10 +106,12 @@ class _DomainCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  color: selected
+                      ? scheme.onPrimary.withValues(alpha: 0.14)
+                      : scheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(ToppRadius.m),
                 ),
-                child: Icon(domain.icon, color: scheme.onSecondaryContainer),
+                child: Icon(domain.icon, color: selected ? ink : scheme.primary),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -125,30 +121,33 @@ class _DomainCard extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         text: domain.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
+                          color: ink,
                         ),
                         children: [
                           TextSpan(
                             text: '  ${domain.wolof}',
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                              color: muted,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(domain.tagline),
+                    Text(domain.tagline, style: TextStyle(color: muted)),
                   ],
                 ),
               ),
               Icon(
-                selected ? Icons.check_circle : Icons.chevron_right,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.chevron_right_rounded,
+                color: muted,
               ),
             ],
           ),

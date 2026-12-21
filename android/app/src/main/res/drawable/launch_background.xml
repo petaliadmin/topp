@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Démarrage (Android 11 et avant) : fond sable, repère au centre. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/topp_blue" />
+    <item android:drawable="@color/topp_sable" />
+    <item
+        android:width="108dp"
+        android:height="108dp"
+        android:drawable="@drawable/ic_splash_mark"
+        android:gravity="center" />
 </layer-list>

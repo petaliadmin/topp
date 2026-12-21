@@ -12,21 +12,24 @@ export function sharePage(nonce: string): string {
 <meta name="robots" content="noindex">
 <title>Suivi en direct · Topp</title>
 <style nonce="${nonce}">
-*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#17191c;background:#fff}
-header{padding:16px 18px 10px}h1{margin:0;font-size:22px}p{margin:4px 0;color:#62666c}
-#map{position:relative;height:56vh;min-height:280px;overflow:hidden;background:#e8e6df}
-#tiles{position:absolute;width:768px;height:768px}#tiles img{position:absolute;width:256px;height:256px}
-#pin{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:#1f5eff;border:4px solid #fff;box-shadow:0 2px 6px #0006}
-#attr{position:absolute;right:4px;bottom:4px;background:#fffc;font-size:11px;padding:1px 4px}
-#attr a{color:#17191c}.row{display:flex;gap:10px;flex-wrap:wrap;padding:14px 18px}
-a.btn{flex:1;min-width:140px;text-align:center;padding:13px;border-radius:12px;background:#17191c;color:#fff;text-decoration:none;font-weight:600}
-a.alt{background:#f4f4f2;color:#17191c}#end{padding:40px 18px;text-align:center}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#1c1712;background:#f7f1e7}
+header{padding:16px 18px 10px}h1{margin:0;font-size:22px}p{margin:4px 0;color:#5c5348}
+.brand{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700;font-size:18px}
+#map{position:relative;height:56vh;min-height:280px;overflow:hidden;background:#e3d7c3}
+#tiles{position:absolute;width:768px;height:768px}#tiles img{position:absolute;width:256px;height:256px;filter:saturate(.35)}
+#pin{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:#24307a;border:4px solid #fffcf7;box-shadow:0 2px 6px #0006}
+#attr{position:absolute;right:4px;bottom:4px;background:#fffcf7cc;font-size:11px;padding:1px 4px}
+#attr a{color:#1c1712}.row{display:flex;gap:10px;flex-wrap:wrap;padding:14px 18px}
+a.btn{flex:1;min-width:140px;text-align:center;padding:13px;border-radius:14px;background:#1c1712;color:#f7f1e7;text-decoration:none;font-weight:600}
+a.alt{background:#eee4d3;color:#1c1712}#end{padding:40px 18px;text-align:center}[hidden]{display:none!important}
+footer{padding:18px;text-align:center;font-size:13px;color:#5c5348}footer b{color:#1d7347}
 </style></head><body>
-<header><h1 id="name">Suivi en direct</h1><p id="when">Chargement…</p><p id="until"></p></header>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="30" height="30" aria-hidden="true"><defs><clipPath id="pin"><path d="M256.0 478.0 L126.9 313.1 A164 164 0 1 1 385.1 313.1 Z"/></clipPath></defs><path d="M256.0 478.0 L126.9 313.1 A164 164 0 1 1 385.1 313.1 Z" fill="#24307A"/><g clip-path="url(#pin)"><rect x="0" y="371.4" width="512" height="24.9" fill="#F2B134"/><rect x="0" y="410.5" width="512" height="512" fill="#B54A24"/></g><path d="M256 108.7 L339.6 212 L256 315.3 L172.4 212 Z" fill="#F7F1E7"/><path d="M256 167.7 L292.1 212 L256 256.3 L219.9 212 Z" fill="#1D7347"/></svg>topp</div><h1 id="name">Suivi en direct</h1><p id="when">Chargement…</p><p id="until"></p></header>
 <div id="map" hidden><div id="tiles"></div><div id="pin"></div>
 <div id="attr">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></div></div>
 <div class="row" id="links" hidden><a class="btn" id="osm">Ouvrir la carte</a><a class="btn alt" id="gmaps">Itinéraire</a></div>
 <div id="end" hidden><h1>Ce lien n’est plus valable</h1><p>Il a expiré ou a été arrêté par son propriétaire.</p></div>
+<footer>Une application <b>Pétalia</b></footer>
 <script nonce="${nonce}">
 (function(){
   var $=function(id){return document.getElementById(id)};
