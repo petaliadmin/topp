@@ -10,6 +10,8 @@ import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health/health.controller';
 import { PositionsController } from './positions/positions.controller';
 import { PositionsService } from './positions/positions.service';
+import { ProfileController } from './profile/profile.controller';
+import { ProfileService } from './profile/profile.service';
 import { SafetyController } from './safety/safety.controller';
 import { SafetyService } from './safety/safety.service';
 import { SharingController } from './sharing/sharing.controller';
@@ -31,6 +33,7 @@ import { TrackersService } from './trackers/trackers.service';
     PositionsController,
     SafetyController,
     SharingController,
+    ProfileController,
   ],
   providers: [
     TokenVerifier,
@@ -38,6 +41,7 @@ import { TrackersService } from './trackers/trackers.service';
     PositionsService,
     SafetyService,
     SharingService,
+    ProfileService,
     // L'ordre compte : on identifie l'utilisateur avant de le limiter.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: UserThrottlerGuard },

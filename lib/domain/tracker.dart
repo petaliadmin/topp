@@ -6,6 +6,7 @@ enum TrackerType {
   car('Voiture', 'Oto bi'),
   truck('Camion', 'Kamioŋ bi'),
   cattle('Troupeau', 'Nag yi', plural: true),
+  animal('Animal', 'Mala mi'),
   boat('Pirogue', 'Gaal gi'),
   parcel('Colis', 'Kolis bi'),
   tractor('Tracteur', 'Traktër bi'),

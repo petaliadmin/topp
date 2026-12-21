@@ -31,6 +31,9 @@ class FakeApiServer {
   final List<Map<String, dynamic>> alerts = [];
   final Map<String, Map<String, dynamic>> shareLinks = {};
   final List<http.Request> requests = [];
+
+  /// Domaine enregistré sur le compte (`/me`).
+  String? domain;
   bool offline = false;
 
   /// Statut imposé pour les envois de positions (500, 404…).
@@ -97,6 +100,13 @@ class FakeApiServer {
       return _json(trackers[id], 201);
     }
     if (path == '/alerts' && request.method == 'GET') return _json(alerts);
+    if (path == '/me') {
+      if (request.method == 'PUT') {
+        domain = (jsonDecode(request.body) as Map<String, dynamic>)['domain']
+            as String?;
+      }
+      return _json({'domain': domain, 'domainUpdatedAt': null});
+    }
     if (parts case ['share-links', final linkId]
         when request.method == 'DELETE') {
       return shareLinks.remove(linkId) == null
