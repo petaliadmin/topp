@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import 'api_client.dart';
+import 'push.dart';
 
 /// Connexion par numéro de téléphone et code reçu par SMS.
 abstract interface class AuthGateway {
@@ -43,6 +44,7 @@ class Backend {
     required this.api,
     required this.live,
     this.gpsServerHost,
+    this.push,
   });
 
   final AuthGateway auth;
@@ -52,6 +54,9 @@ class Backend {
   /// Adresse du serveur qui reçoit les boîtiers, une fois installé.
   final String? gpsServerHost;
 
+  /// Alertes poussées ; null sans réglages Firebase.
+  final PushChannel? push;
+
   static Future<Backend> supabase(AppConfig config) async {
     await Supabase.initialize(
       url: config.supabaseUrl.toString(),
@@ -59,11 +64,15 @@ class Backend {
     );
     final client = Supabase.instance.client;
     final auth = SupabaseAuthGateway(client.auth);
+    final firebase = config.firebase;
     return Backend(
       auth: auth,
       api: ToppApi(config.apiUrl, auth.accessToken),
       live: SupabaseLiveFeed(client),
       gpsServerHost: config.gpsServerHost,
+      push: firebase == null
+          ? null
+          : await FirebasePushChannel.create(firebase),
     );
   }
 }

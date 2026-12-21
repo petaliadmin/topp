@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:topp/data/api_client.dart';
 import 'package:topp/data/app_database.dart';
 import 'package:topp/data/backend.dart';
+import 'package:topp/data/push.dart';
 import 'package:topp/domain/tracker.dart';
 
 Future<AppDatabase> memoryDatabase() {
@@ -48,6 +49,9 @@ class FakeApiServer {
   final Map<String, List<Map<String, dynamic>>> care = {};
   final List<Map<String, dynamic>> waterPoints = [];
   bool offline = false;
+
+  /// Téléphones enregistrés pour les notifications (jeton → plateforme).
+  final Map<String, String> devices = {};
 
   /// Statut imposé pour les envois de positions (500, 404…).
   int? positionsStatus;
@@ -260,6 +264,17 @@ class FakeApiServer {
     if (path == '/community/alerts') {
       return _json(watch == null ? [] : communityAlerts);
     }
+    if (parts case ['me', 'devices', ...final rest]) {
+      if (request.method == 'PUT' && rest.isEmpty) {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        devices[body['token'] as String] = body['platform'] as String;
+        return http.Response('', 204);
+      }
+      if (request.method == 'DELETE' && rest.length == 1) {
+        devices.remove(Uri.decodeComponent(rest.single));
+        return http.Response('', 204);
+      }
+    }
     if (path == '/me') {
       if (request.method == 'PUT') {
         domain = (jsonDecode(request.body) as Map<String, dynamic>)['domain']
@@ -460,5 +475,37 @@ class FakeLiveFeed implements LiveFeed {
   void stop() => listener = null;
 }
 
-Backend fakeBackend(FakeApiServer server, FakeAuth auth) =>
-    Backend(auth: auth, api: server.api(), live: FakeLiveFeed());
+Backend fakeBackend(
+  FakeApiServer server,
+  FakeAuth auth, {
+  FakePushChannel? push,
+}) => Backend(auth: auth, api: server.api(), live: FakeLiveFeed(), push: push);
+
+/// Notifications simulées : jeton fixe (ou refus), messages à la demande.
+class FakePushChannel implements PushChannel {
+  FakePushChannel({this.granted = true});
+
+  bool granted;
+  String currentToken = 'jeton-firebase-du-telephone-1';
+  final _refreshes = StreamController<String>.broadcast();
+  final _messages = StreamController<void>.broadcast();
+
+  @override
+  String get platform => 'android';
+
+  @override
+  Future<String?> token() async => granted ? currentToken : null;
+
+  @override
+  Stream<String> get tokenRefreshes => _refreshes.stream;
+
+  @override
+  Stream<void> get foregroundMessages => _messages.stream;
+
+  void refresh(String token) {
+    currentToken = token;
+    _refreshes.add(token);
+  }
+
+  void message() => _messages.add(null);
+}
