@@ -73,6 +73,7 @@ void main() {
     await tester.tap(find.text('Options'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.ensureVisible(find.text('Seulement à certaines heures'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Seulement à certaines heures'));
     await tester.pump();
     expect(find.widgetWithText(TextField, 'Enclos de nuit'), findsOneWidget);
