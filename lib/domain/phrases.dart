@@ -1,4 +1,5 @@
 import 'place.dart';
+import 'theft.dart';
 import 'tracker.dart';
 
 enum VoiceLanguage { wolof, french }
@@ -68,6 +69,17 @@ Phrase alertPhrase(Tracker tracker, AlertKind kind, {String? zone}) =>
     french: '${tracker.name} n’est pas rentré à l’heure prévue.',
   ),
 };
+
+/// Vol signalé par un éleveur voisin. Wolof à faire relire.
+Phrase communityPhrase(CommunityAlert alert) {
+  final km = alert.distanceKm.round();
+  return Phrase(
+    wolof:
+        'Ñu sàcc ${alert.label} fu sore $km kilomeetar'
+        '${alert.heading == null ? '' : ', ñu jëm ${alert.heading}'}.',
+    french: alert.french,
+  );
+}
 
 Phrase positionPhrase(Tracker tracker, NearbyPlace near) {
   final verb = tracker.type.plural ? 'ñu ngi' : 'mu ngi';

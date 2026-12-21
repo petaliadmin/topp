@@ -123,11 +123,12 @@ class _TrackerTile extends StatelessWidget {
     final fix = this.fix;
     final now = DateTime.now();
     final stale = fix != null && now.difference(fix.time) > staleAfter;
-    final subtitle = switch (fix) {
+    final where = switch (fix) {
       null => 'En attente du premier signal',
       final f when stale => 'Vu ${formatAge(f.time, now)}',
       final f => capitalize(places.describe(f.lat, f.lng)),
     };
+    final subtitle = tracker.stolen ? 'Déclaré volé · $where' : where;
     final trailing = fix == null || stale
         ? null
         : fix.speedKmh < 2

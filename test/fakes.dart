@@ -38,6 +38,11 @@ class FakeApiServer {
   /// Troupeaux du compte, par identifiant.
   final Map<String, Map<String, dynamic>> herds = {};
   final List<String> copiedFrom = [];
+
+  /// Déclarations de vol, inscription et alertes entre éleveurs.
+  final List<Map<String, dynamic>> theftReports = [];
+  Map<String, dynamic>? watch;
+  final List<Map<String, dynamic>> communityAlerts = [];
   bool offline = false;
 
   /// Statut imposé pour les envois de positions (500, 404…).
@@ -66,6 +71,7 @@ class FakeApiServer {
       'nightWatch': null,
       'theftWatch': null,
       'herdId': null,
+      'stolen': false,
     };
     return id;
   }
@@ -165,6 +171,47 @@ class FakeApiServer {
           return _json({'updated': others.length}, 201);
       }
     }
+    if (path == '/theft-reports' && request.method == 'GET') {
+      return _json(theftReports);
+    }
+    if (parts case ['theft-reports', final reportId, final action]) {
+      final report = theftReports.where((r) => r['id'] == reportId).firstOrNull;
+      if (report == null) return _json({}, 404);
+      if (action == 'found' && request.method == 'PUT') {
+        report
+          ..['status'] = 'found'
+          ..['foundAt'] = DateTime.now().toUtc().toIso8601String();
+        trackers[report['trackerId']]?['stolen'] = false;
+        return _json(report);
+      }
+      if (action == 'document' && request.method == 'POST') {
+        return _json({
+          'url': 'https://api.test/d/dossier-$reportId',
+          'expiresAt': DateTime.now().toUtc().toIso8601String(),
+        }, 201);
+      }
+    }
+    if (path == '/community/watch') {
+      switch (request.method) {
+        case 'PUT':
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          // Le serveur arrondit au kilomètre.
+          watch = {
+            'lat': ((body['lat'] as num) * 100).round() / 100,
+            'lng': ((body['lng'] as num) * 100).round() / 100,
+            'radiusKm': body['radiusKm'],
+          };
+          return _json(watch);
+        case 'DELETE':
+          watch = null;
+          return http.Response('', 204);
+        default:
+          return watch == null ? http.Response('', 200) : _json(watch);
+      }
+    }
+    if (path == '/community/alerts') {
+      return _json(watch == null ? [] : communityAlerts);
+    }
     if (path == '/me') {
       if (request.method == 'PUT') {
         domain = (jsonDecode(request.body) as Map<String, dynamic>)['domain']
@@ -218,6 +265,25 @@ class FakeApiServer {
         case ('return', 'PUT'):
           tracker['returnBy'] = body['returnBy'];
           return http.Response('', 204);
+        case ('theft-reports', 'POST'):
+          if (theftReports.any((r) => r['trackerId'] == id && r['status'] == 'stolen')) {
+            return _json({'message': 'Un vol est déjà déclaré pour ce traceur.'}, 409);
+          }
+          final now = DateTime.now().toUtc();
+          final report = {
+            'id': 'vol-${theftReports.length + 1}',
+            'trackerId': id,
+            'status': 'stolen',
+            'since': body['since'] ??
+                now.subtract(const Duration(hours: 6)).toIso8601String(),
+            'reportedAt': now.toIso8601String(),
+            'foundAt': null,
+            'note': body['note'],
+            'sharedWithCommunity': body['shareCommunity'],
+          };
+          theftReports.insert(0, report);
+          tracker['stolen'] = true;
+          return _json(report, 201);
         case ('theft-watch', 'PUT'):
           final empty = body.values.every((v) => v == null);
           tracker['theftWatch'] = empty ? null : body;

@@ -48,6 +48,7 @@ class Tracker {
     this.nightWatch,
     this.theftWatch,
     this.herdId,
+    this.stolen = false,
   });
 
   final String id;
@@ -81,6 +82,9 @@ class Tracker {
   /// Troupeau dont ce collier est une sentinelle.
   final String? herdId;
 
+  /// Un vol est déclaré et l'animal n'est pas encore retrouvé.
+  final bool stolen;
+
   Tracker withFence(GeoFence? value) => copyWith(fence: () => value);
 
   /// [fence] et [returnBy] sont des fonctions pour pouvoir les remettre à
@@ -94,6 +98,7 @@ class Tracker {
     NightWatch? Function()? nightWatch,
     TheftWatch? Function()? theftWatch,
     String? Function()? herdId,
+    bool? stolen,
   }) => Tracker(
     id: id ?? this.id,
     name: name,
@@ -108,6 +113,7 @@ class Tracker {
     nightWatch: nightWatch == null ? this.nightWatch : nightWatch(),
     theftWatch: theftWatch == null ? this.theftWatch : theftWatch(),
     herdId: herdId == null ? this.herdId : herdId(),
+    stolen: stolen ?? this.stolen,
   );
 }
 

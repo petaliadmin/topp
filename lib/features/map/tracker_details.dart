@@ -8,8 +8,10 @@ import '../../core/widgets.dart';
 import '../../data/api_client.dart';
 import '../../data/app_store.dart';
 import '../../data/gps_recorder.dart';
+import '../../domain/app_domain.dart';
 import '../../domain/geo.dart';
 import '../../domain/phrases.dart';
+import '../../domain/theft.dart';
 import '../../domain/tracker.dart';
 import '../../domain/zone.dart';
 import '../services/landmarks_page.dart';
@@ -74,6 +76,8 @@ class TrackerDetails extends StatelessWidget {
           _NightWatchTile(store: store, tracker: tracker),
         if (store.hasZones(tracker))
           _TheftWatchTile(store: store, tracker: tracker),
+        if (tracker.stolen || store.canShareLive(tracker))
+          _TheftSection(store: store, tracker: tracker),
         const SectionTitle('Appareil'),
         Text('${tracker.protocol.label}, port ${tracker.protocol.port}'),
         SelectableText('Identifiant : ${tracker.identifier}'),
@@ -596,6 +600,293 @@ class _NightWatchTile extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// Déclaration de vol : dossier pour la gendarmerie, alerte aux voisins,
+/// puis « retrouvé ».
+class _TheftSection extends StatelessWidget {
+  const _TheftSection({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  Future<void> _document(BuildContext context, TheftReport report) async {
+    try {
+      final url = await store.theftDocumentUrl(tracker, report);
+      if (!context.mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Dossier pour la gendarmerie',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Faits, dernière position sûre, trajet, alertes et relevé '
+                  'horodaté des positions, en PDF. Le lien reste valable 30 '
+                  'jours.',
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  icon: const Icon(Icons.chat_outlined),
+                  label: const Text('Envoyer par WhatsApp'),
+                  onPressed: () => openWhatsApp(
+                    context,
+                    'Dossier de vol de ${tracker.name} (Topp) : $url',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Ouvrir le dossier'),
+                  onPressed: () => openWeb(context, url),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
+
+  Future<void> _found(BuildContext context, TheftReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${tracker.name} est retrouvé ?'),
+        content: const Text(
+          'Les éleveurs prévenus verront qu’il est retrouvé. Le dossier '
+          'reste disponible.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Pas encore'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Oui, retrouvé'),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmed ?? false) || !context.mounted) return;
+    try {
+      await store.markFound(tracker, report);
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final report = store.openReportFor(tracker);
+    final scheme = Theme.of(context).colorScheme;
+    if (report == null) {
+      if (tracker.stolen) {
+        return const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Text('Déclaré volé. Synchronisation en cours…'),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: OutlinedButton.icon(
+          icon: Icon(Icons.report_outlined, color: scheme.error),
+          label: const Text('Déclarer un vol'),
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => _ReportTheftSheet(store: store, tracker: tracker),
+          ),
+        ),
+      );
+    }
+    final owner = tracker.isOwner;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Déclaré volé',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onErrorContainer,
+                ),
+              ),
+              Text(
+                'En sécurité jusqu’à ${formatClock(report.since)}, '
+                '${formatAge(report.since, DateTime.now())}.'
+                '${report.sharedWithCommunity ? ' Les éleveurs voisins sont prévenus.' : ''}',
+                style: TextStyle(color: scheme.onErrorContainer),
+              ),
+              if (owner) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  icon: const Icon(Icons.description_outlined),
+                  label: const Text('Dossier pour la gendarmerie'),
+                  onPressed: () => _document(context, report),
+                ),
+                TextButton(
+                  onPressed: () => _found(context, report),
+                  child: const Text('Il est retrouvé'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportTheftSheet extends StatefulWidget {
+  const _ReportTheftSheet({required this.store, required this.tracker});
+
+  final AppStore store;
+  final Tracker tracker;
+
+  @override
+  State<_ReportTheftSheet> createState() => _ReportTheftSheetState();
+}
+
+class _ReportTheftSheetState extends State<_ReportTheftSheet> {
+  final _note = TextEditingController();
+  late bool _share = widget.store.activeDomain == AppDomain.elevage;
+
+  /// Nul : le serveur choisit juste avant la première alerte suspecte.
+  DateTime? _since;
+  bool _saving = false;
+
+  Future<void> _pickSince() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      helpText: 'Dernier jour où il était en sécurité',
+      firstDate: now.subtract(const Duration(days: 29)),
+      lastDate: now,
+      initialDate: now,
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      helpText: 'Dernière heure sûre',
+      initialTime: TimeOfDay.fromDateTime(now.subtract(const Duration(hours: 3))),
+    );
+    if (time == null) return;
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    setState(() => _since = at.isAfter(now) ? now : at);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await widget.store.reportTheft(
+        widget.tracker,
+        shareCommunity: _share,
+        since: _since,
+        note: _note.text,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Déclarer le vol de ${widget.tracker.name}',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Topp prépare un dossier pour la gendarmerie. Prévenez-la aussi '
+              'au plus vite : le 17, ou la brigade la plus proche.',
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule),
+              title: const Text('En sécurité jusqu’à'),
+              subtitle: Text(
+                _since == null
+                    ? 'Juste avant la première alerte suspecte'
+                    : '${formatAge(_since!.toUtc(), DateTime.now())}, '
+                          '${formatClock(_since!.toUtc())}',
+              ),
+              trailing: const Text('Changer'),
+              onTap: _pickSince,
+            ),
+            TextField(
+              controller: _note,
+              maxLength: 500,
+              maxLines: 3,
+              minLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Ce que vous avez constaté',
+                hintText: 'Parc ouvert, traces de camion…',
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Prévenir les éleveurs voisins'),
+              subtitle: const Text(
+                'Ceux qui sont inscrits voient la zone (à 1 km près), '
+                'l’espèce et la direction. Jamais votre nom ni votre numéro.',
+              ),
+              value: _share,
+              onChanged: (v) => setState(() => _share = v),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: _saving ? null : _save,
+              child: const Text('Déclarer le vol'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Protection contre le vol : vitesse de véhicule, collier muet, batterie.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets.dart';
 import '../../data/app_store.dart';
+import '../community/community_page.dart';
 import 'landmarks_page.dart';
 import 'tontine_page.dart';
 
@@ -27,6 +28,15 @@ class ServicesPage extends StatelessWidget {
                     '${store.landmarks.length > 1 ? 's' : ''} enregistré'
                     '${store.landmarks.length > 1 ? 's' : ''}',
           page: () => LandmarksPage(store: store),
+        ),
+        const SizedBox(height: 12),
+        _Entry(
+          icon: Icons.campaign_outlined,
+          title: 'Alerte entre éleveurs',
+          subtitle: store.communityWatch == null
+              ? 'Être prévenu des vols signalés autour de vous.'
+              : 'Inscrit, rayon ${store.communityWatch!.radiusKm} km',
+          page: () => CommunityPage(store: store),
         ),
         const SizedBox(height: 12),
         _Entry(
