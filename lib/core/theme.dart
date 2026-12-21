@@ -73,6 +73,9 @@ ThemeData toppTheme(Brightness brightness) {
         onPrimaryContainer: ink,
         secondary: ToppColors.soleil,
         onSecondary: ToppColors.nuit,
+        // Sélections douces (boutons segmentés, puces) : sable, pas de violet.
+        secondaryContainer: soft,
+        onSecondaryContainer: ink,
         tertiary: isDark ? ToppColors.succesSombre : ToppColors.succes,
         surface: surface,
         onSurface: ink,

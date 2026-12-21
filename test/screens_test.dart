@@ -34,6 +34,9 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
+    final toppIcons = FontLoader('ToppIcons')
+      ..addFont(rootBundle.load('assets/fonts/ToppIcons.ttf'));
+    await toppIcons.load();
   });
 
   Future<AppStore> seededStore() async {

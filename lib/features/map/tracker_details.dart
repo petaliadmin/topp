@@ -350,7 +350,7 @@ class _Header extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                   color: fresh
                       ? Theme.of(context).colorScheme.online
-                      : Theme.of(context).colorScheme.error,
+                      : Theme.of(context).colorScheme.warning,
                 ),
               ),
             ],

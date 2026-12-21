@@ -150,8 +150,9 @@ class _TrackerTile extends StatelessWidget {
       ),
       subtitle: Text(
         subtitle,
+        // Boîtier muet : « attention », le rouge est gardé pour les urgences.
         style: stale
-            ? TextStyle(color: Theme.of(context).colorScheme.error)
+            ? TextStyle(color: Theme.of(context).colorScheme.warning)
             : null,
       ),
       trailing: trailing == null
