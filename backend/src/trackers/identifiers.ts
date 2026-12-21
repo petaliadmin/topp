@@ -1,5 +1,5 @@
 export const TRACKER_TYPES = [
-  'moto', 'car', 'truck', 'cattle', 'boat', 'parcel', 'tractor', 'person',
+  'moto', 'car', 'truck', 'cattle', 'animal', 'boat', 'parcel', 'tractor', 'person',
 ] as const;
 export type TrackerType = (typeof TRACKER_TYPES)[number];
 
