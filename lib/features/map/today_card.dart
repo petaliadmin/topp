@@ -129,10 +129,6 @@ class _Fact {
   final String value;
 }
 
-String formatKm(double km) => km < 1
-    ? '${(km * 1000).round()} m'
-    : '${km.toStringAsFixed(km < 10 ? 1 : 0).replaceAll('.', ',')} km';
-
 String formatDuration(int minutes) => minutes < 60
     ? '$minutes min'
     : '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}';

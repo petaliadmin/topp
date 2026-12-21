@@ -1,4 +1,4 @@
-import 'geo.dart';
+import 'geo.dart' as geo;
 import 'tracker.dart';
 import 'zone.dart';
 
@@ -41,7 +41,7 @@ class DayStats {
       final a = fixes[i - 1], b = fixes[i];
       final gap = b.time.difference(a.time);
       if (gap <= Duration.zero) continue;
-      final km = distanceKm(a.lat, a.lng, b.lat, b.lng);
+      final km = geo.distanceKm(a.lat, a.lng, b.lat, b.lng);
       final hours = gap.inMilliseconds / 3600000;
       final implied = km / hours;
       if (implied > maxKmh) continue;
