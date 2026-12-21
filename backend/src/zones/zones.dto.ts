@@ -1,0 +1,102 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export const ZONE_KINDS = ['allowed', 'forbidden'] as const;
+export type ZoneKind = (typeof ZONE_KINDS)[number];
+
+/** Une zone ne compte pas plus de sommets : au-delà, c'est une erreur de saisie. */
+export const MAX_ZONE_POINTS = 100;
+export const MAX_ZONES_PER_TRACKER = 20;
+
+export class PointDto {
+  @ApiProperty({ example: 15.345 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-90)
+  @Max(90)
+  lat!: number;
+
+  @ApiProperty({ example: -15.395 })
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(-180)
+  @Max(180)
+  lng!: number;
+}
+
+export class ZoneInputDto {
+  @ApiProperty({ example: 'Pâturage nord' })
+  @IsString()
+  @Length(1, 40)
+  name!: string;
+
+  @ApiProperty({
+    enum: ZONE_KINDS,
+    description: 'allowed : alerte à la sortie ; forbidden : alerte à l’entrée',
+  })
+  @IsIn(ZONE_KINDS)
+  kind!: ZoneKind;
+
+  @ApiPropertyOptional({
+    type: [PointDto],
+    description: 'Sommets d’une zone dessinée (3 à 100), sans répéter le premier',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(3)
+  @ArrayMaxSize(MAX_ZONE_POINTS)
+  @ValidateNested({ each: true })
+  @Type(() => PointDto)
+  points?: PointDto[];
+
+  @ApiPropertyOptional({ type: PointDto, description: 'Centre d’une zone ronde' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PointDto)
+  center?: PointDto;
+
+  @ApiPropertyOptional({ example: 500, description: 'Rayon d’une zone ronde, de 50 m à 200 km' })
+  @IsOptional()
+  @IsInt()
+  @Min(50)
+  @Max(200_000)
+  radiusM?: number;
+
+  @ApiPropertyOptional({
+    default: 2,
+    description: 'Positions de suite nécessaires pour changer d’état (contre les sauts du GPS)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  confirmations?: number;
+}
+
+export class ZoneDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() trackerId!: string;
+  @ApiPropertyOptional({ nullable: true }) name!: string | null;
+  @ApiProperty({ enum: ZONE_KINDS }) kind!: ZoneKind;
+  @ApiProperty({ enum: ['circle', 'polygon'] }) shape!: 'circle' | 'polygon';
+  @ApiPropertyOptional({ type: PointDto }) center?: PointDto;
+  @ApiPropertyOptional() radiusM?: number;
+  @ApiPropertyOptional({ type: [PointDto] }) points?: PointDto[];
+  @ApiProperty({ description: 'Hors d’une zone autorisée, ou dans une zone interdite' })
+  isViolated!: boolean;
+  @ApiProperty({ description: 'Zone de l’ancienne API (une par traceur)' })
+  isPrimary!: boolean;
+  @ApiProperty() confirmations!: number;
+}
