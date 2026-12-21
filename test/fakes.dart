@@ -34,6 +34,10 @@ class FakeApiServer {
 
   /// Domaine enregistré sur le compte (`/me`).
   String? domain;
+
+  /// Troupeaux du compte, par identifiant.
+  final Map<String, Map<String, dynamic>> herds = {};
+  final List<String> copiedFrom = [];
   bool offline = false;
 
   /// Statut imposé pour les envois de positions (500, 404…).
@@ -61,6 +65,7 @@ class FakeApiServer {
       'zones': <Map<String, dynamic>>[],
       'nightWatch': null,
       'theftWatch': null,
+      'herdId': null,
     };
     return id;
   }
@@ -114,6 +119,52 @@ class FakeApiServer {
       return _json(trackers[id], 201);
     }
     if (path == '/alerts' && request.method == 'GET') return _json(alerts);
+    if (path == '/herds' && request.method == 'GET') {
+      return _json(herds.values.toList());
+    }
+    if (path == '/herds' && request.method == 'POST') {
+      final id = 'herd-${herds.length + 1}';
+      herds[id] = {
+        ...jsonDecode(request.body) as Map<String, dynamic>,
+        'id': id,
+        'isOwner': true,
+        'trackerIds': <String>[],
+      };
+      return _json(herds[id], 201);
+    }
+    if (parts case ['herds', final herdId, ...final rest]) {
+      final herd = herds[herdId];
+      if (herd == null) return _json({}, 404);
+      switch ((rest, request.method)) {
+        case ([], 'PUT'):
+          herd.addAll(jsonDecode(request.body) as Map<String, dynamic>);
+          return _json(herd);
+        case ([], 'DELETE'):
+          herds.remove(herdId);
+          for (final t in trackers.values) {
+            if (t['herdId'] == herdId) t['herdId'] = null;
+          }
+          return http.Response('', 204);
+        case (['trackers'], 'PUT'):
+          final ids = ((jsonDecode(request.body) as Map)['trackerIds'] as List)
+              .cast<String>();
+          for (final entry in trackers.entries) {
+            if (ids.contains(entry.key)) {
+              entry.value['herdId'] = herdId;
+            } else if (entry.value['herdId'] == herdId) {
+              entry.value['herdId'] = null;
+            }
+          }
+          herd['trackerIds'] = ids;
+          return _json(herd);
+        case (['copy-settings'], 'POST'):
+          final from =
+              (jsonDecode(request.body) as Map)['fromTrackerId'] as String;
+          copiedFrom.add(from);
+          final others = (herd['trackerIds'] as List).where((id) => id != from);
+          return _json({'updated': others.length}, 201);
+      }
+    }
     if (path == '/me') {
       if (request.method == 'PUT') {
         domain = (jsonDecode(request.body) as Map<String, dynamic>)['domain']

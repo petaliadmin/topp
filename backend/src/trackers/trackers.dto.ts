@@ -66,6 +66,8 @@ export class TrackerDto {
   geofence!: GeofenceDto | null;
   @ApiPropertyOptional({ nullable: true, description: 'Heure de retour prévue' })
   returnBy!: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Troupeau du collier' })
+  herdId!: string | null;
   @ApiPropertyOptional({ type: NightWatchDto, nullable: true })
   nightWatch!: NightWatchDto | null;
   @ApiPropertyOptional({ type: TheftWatchDto, nullable: true })

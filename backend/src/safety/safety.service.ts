@@ -113,12 +113,14 @@ export class SafetyService {
       speed_kmh: string | null;
       battery: string | null;
       last_seen: string | null;
+      nearest_m: string | null;
       lat: number | null;
       lng: number | null;
     }>(
       `select a.id, a.tracker_id, a.kind, a.occurred_at, a.details->>'zone_name' as zone_name,
               a.details->>'moved_m' as moved_m, a.details->>'speed_kmh' as speed_kmh,
               a.details->>'battery' as battery, a.details->>'last_seen' as last_seen,
+              a.details->>'nearest_m' as nearest_m,
               extensions.st_y(a.location::extensions.geometry) as lat,
               extensions.st_x(a.location::extensions.geometry) as lng
        from public.alerts a
@@ -137,6 +139,7 @@ export class SafetyService {
       speedKmh: r.speed_kmh === null ? null : Number(r.speed_kmh),
       battery: r.battery === null ? null : Number(r.battery),
       lastSeen: r.last_seen === null ? null : new Date(r.last_seen).toISOString(),
+      nearestM: r.nearest_m === null ? null : Number(r.nearest_m),
       lat: r.lat,
       lng: r.lng,
     }));
