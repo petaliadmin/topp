@@ -13,7 +13,7 @@ abstract final class ToppColors {
   static const nuit = Color(0xFF1C1712);
   static const nuitDouce = Color(0xFF5C5348);
   static const indigo = Color(0xFF24307A);
-  static const trait = Color(0xFF8F8270);
+  static const trait = Color(0xFF8A7D6B);
   static const filet = Color(0xFFE3D7C3);
   static const succes = Color(0xFF1D7347);
   static const attention = Color(0xFF8A5300);
