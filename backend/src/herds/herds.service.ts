@@ -17,12 +17,20 @@ interface HerdRow {
   head_count: number;
   isolation_m: number | null;
   tracker_ids: string[] | null;
+  next_care: { label: string; dueOn: string } | null;
 }
 
 /** Colliers visibles par l'utilisateur, groupés par troupeau. */
 const SELECT_HERDS = `
   select h.id, h.owner_id, h.name, h.species, h.head_count, h.isolation_m,
-         array_remove(array_agg(t.id order by t.created_at), null) as tracker_ids
+         array_remove(array_agg(t.id order by t.created_at), null) as tracker_ids,
+         -- Prochain rappel : pour chaque soin, seule la dernière fois compte.
+         (select json_build_object('label', c.label, 'dueOn', to_char(c.next_due, 'YYYY-MM-DD'))
+          from (select distinct on (kind, lower(label)) label, next_due
+                from public.herd_care where herd_id = h.id
+                order by kind, lower(label), done_on desc, created_at desc) c
+          where c.next_due is not null
+          order by c.next_due limit 1) as next_care
   from public.herds h
   left join public.trackers t on t.herd_id = h.id
     and exists (select 1 from public.tracker_members m
@@ -37,6 +45,7 @@ const toDto = (row: HerdRow, userId: string): HerdDto => ({
   isolationM: row.isolation_m,
   isOwner: row.owner_id === userId,
   trackerIds: row.tracker_ids ?? [],
+  nextCare: row.next_care,
 });
 
 @Injectable()

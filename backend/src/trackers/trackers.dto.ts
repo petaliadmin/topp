@@ -70,6 +70,8 @@ export class TrackerDto {
   herdId!: string | null;
   @ApiProperty({ description: 'Un vol est déclaré et pas encore retrouvé' })
   stolen!: boolean;
+  @ApiPropertyOptional({ nullable: true, description: 'Alerte d’immobilité en journée, en minutes' })
+  stillMinutes!: number | null;
   @ApiPropertyOptional({ type: NightWatchDto, nullable: true })
   nightWatch!: NightWatchDto | null;
   @ApiPropertyOptional({ type: TheftWatchDto, nullable: true })

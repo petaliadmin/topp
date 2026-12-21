@@ -69,4 +69,10 @@ export class HerdDto {
   @ApiProperty() isOwner!: boolean;
   @ApiProperty({ type: [String], description: 'Colliers visibles par l’utilisateur' })
   trackerIds!: string[];
+  @ApiProperty({
+    nullable: true,
+    description: 'Prochain rappel du carnet sanitaire',
+    example: { label: 'PPCB', dueOn: '2027-06-01' },
+  })
+  nextCare!: { label: string; dueOn: string } | null;
 }
