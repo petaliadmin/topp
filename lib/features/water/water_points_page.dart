@@ -44,7 +44,12 @@ class _WaterPointsPageState extends State<WaterPointsPage> {
     if (center == null || !_store.hasAccount) return;
     try {
       final points = await _store.waterPoints(center.$2.lat, center.$2.lng);
-      if (mounted) setState(() => (_points, _error) = (points, null));
+      if (mounted) {
+        setState(() {
+          _points = points;
+          _error = null;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
